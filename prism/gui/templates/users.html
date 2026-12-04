@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% set active = 'users' %}{% block title %}Users &middot; {% endblock %}
+{% block body %}<h1>Users</h1><p class="sub">Each user has one role; module access can be adjusted per user.</p>
+{% if allowed(perms, 'users', EDIT) %}<p><a class="btn" href="{{ url_for('user_new') }}">New user</a></p>{% endif %}
+<div class="wrap"><table><tr><th>Username</th><th>Name</th><th>Role</th><th>Overrides</th><th>Status</th><th>Password</th><th></th></tr>
+{% for u in rows %}<tr><td><b>{{ u.username }}</b></td><td>{{ u.display_name or '' }}<br><span class="hint">{{ u.email or '' }}</span></td><td>{{ u.role }}</td>
+<td>{% for m, l in loads(u.overrides).items() %}<span class="badge l{{ l }}">{{ MODULES[m].label if m in MODULES }}: {{ LEVELS[l] }}</span> {% else %}<span class="hint">none</span>{% endfor %}</td>
+<td><span class="badge {{ 'on' if u.enabled else 'off' }}">{{ 'enabled' if u.enabled else 'disabled' }}</span>{% if locked[u.username] %} <span class="badge warn">locked</span>{% endif %}</td>
+<td>{% if u.must_change_password %}<span class="badge warn">must change</span>{% else %}<span class="hint">{{ u.password_changed_at.strftime('%Y-%m-%d') if u.password_changed_at }}</span>{% endif %}</td>
+<td><a href="{{ url_for('user_edit', username=u.username) }}">{{ 'Edit' if allowed(perms, 'users', EDIT) else 'View' }}</a></td></tr>{% endfor %}</table></div>{% endblock %}

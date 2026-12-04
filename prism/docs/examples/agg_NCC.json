@@ -1,0 +1,21 @@
+{
+  "hour_expr": "SAFE.PARSE_TIMESTAMP('%Y-%m-%d-%H:%M:%S', STARTTIME)",
+  "hour_fallback": "TIMESTAMP(EVT_DATE)",
+  "dimensions": [
+    {"name": "CONTROL_POINT",  "expr": "DIM_ENTITY"},
+    {"name": "START_DATE",  "expr": "EVT_DATE"},
+    {"name": "NE",  "expr": "DIM_NE_ID"},
+    {"name": "CALL_TYPE",  "expr": "CALL_TYPE"},
+    {"name": "EVENT_TYPE",  "expr": "EVENT_TYPE"},
+    {"name": "SUBSCRIBER_TYPE",  "expr": "SUBS_TYPE"},
+    {"name": "ROAMING_TYPE",  "expr": "CASE WHEN RDR_ROAMING_INDICATOR = 'HOME' THEN '0' ELSE '1' END"},
+    {"name": "SERVICE_TYPE",  "expr": "DIM_SERVICE_TYPE_ID"}
+
+  ],
+  "measures": [
+    {"name": "cdr_count",   "expr": "MES_CDR_COUNT"},
+    {"name": "data_volume", "expr": "MES_DATA_VOLUME"},
+    {"name": "charged",     "expr": "MES_CHARGED_AMOUNT"},
+    {"name": "duration",    "expr": "RDR_DURATION"}
+  ]
+}

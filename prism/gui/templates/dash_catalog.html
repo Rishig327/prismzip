@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Data catalog &middot; {% endblock %}
+{% block body %}<h1>Data catalog</h1><p class="sub"><a href="{{ url_for('dash_gallery') }}">&larr; Dashboards</a> &middot; the approved datasets and governed metrics you can use. Metric formulas are defined once on the server.</p>
+{% if hidden %}<div class="flash info">{{ hidden }} more dataset(s) exist but your account has no access to their data.</div>{% endif %}
+{% for k, ds in datasets.items() %}<div class="card"><div class="dhead"><div><h2 style="margin:0">{{ ds.label }}</h2><p class="hint" style="margin:4px 0 0">{{ ds.about }} Time field: <b>{{ ds.time_label }}</b>. Owner: {{ ds.owner }}.</p></div><a class="btn ghost small" href="{{ url_for('dash_preview', ds_id=k) }}">Preview data (20 rows, last 7 days)</a></div>
+<div class="grid2"><div><h3>Fields</h3><table class="dtable"><tr><th>Field</th><th>Type</th><th>Meaning</th></tr>{% for fk, f in ds.fields.items() %}<tr><td>{{ f.label }}</td><td>{{ f.type }}</td><td>{{ f.about }}</td></tr>{% endfor %}</table></div>
+<div><h3>Metrics</h3><table class="dtable"><tr><th>Metric</th><th>Unit</th><th>Meaning</th></tr>{% for mk, m in ds.metrics.items() %}<tr><td>{{ m.label }}</td><td>{{ m.unit }}</td><td>{{ m.about }}</td></tr>{% endfor %}</table></div></div></div>
+{% else %}<div class="card">Your account has no data access yet.</div>{% endfor %}{% endblock %}

@@ -1,0 +1,12 @@
+{% macro findings(report) %}
+{% if report %}
+<div class="vsum">
+  <span class="badge {{ 'on' if report.ok else 'warn' }}">{{ 'Passed' if report.ok else 'Failed' }}</span>
+  <span>{{ report.errors }} error{{ '' if report.errors == 1 else 's' }}</span><span>{{ report.warnings }} warning{{ '' if report.warnings == 1 else 's' }}</span><span>{{ report.infos }} note{{ '' if report.infos == 1 else 's' }}</span>
+  {% if report.stats %}<span class="hint">{{ report.stats.lines }} lines &middot; sets {{ report.stats.output_columns|length }} output columns &middot; reads {{ report.stats.input_fields|length }} record fields &middot; uses {{ report.stats.lookups|length }} lookups</span>{% endif %}
+</div>
+{% if report.findings %}<table class="dtable findings"><tr><th>Level</th><th>Check</th><th>Line</th><th>What was found</th></tr>
+{% for f in report.findings %}<tr class="lv-{{ f.level }}"><td><span class="badge {{ 'warn' if f.level != 'info' else 'off' }}{{ ' l2' if f.level == 'error' }}">{{ f.level }}</span></td><td>{{ f.rule }}</td>
+<td>{% if f.line %}<a href="#" data-line="{{ f.line }}">{{ f.line }}</a>{% endif %}</td><td>{{ f.message }}</td></tr>{% endfor %}</table>{% else %}<p class="hint">Nothing to report.</p>{% endif %}
+{% else %}<p class="hint">Not validated yet.</p>{% endif %}
+{% endmacro %}

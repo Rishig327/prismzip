@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% set active = 'alarms' %}{% block title %}Alarm dashboards &middot; {% endblock %}
+{% block body %}
+<h1>Alarm dashboards</h1>
+<p class="sub">One alarm dashboard per reconciliation: active alarms, their distribution, the measures that breached and a drill-down by the dimensions configured for that reconciliation.
+<a href="{{ url_for('alarm_list') }}">Plain alarm list (all reconciliations)</a></p>
+<div class="tiles">
+{% for i in items %}<a class="tile" href="{{ url_for('alarm_dash_view', recon_id=i.id) }}"><b>{{ i.title }}</b>
+  <span class="hint">{{ i.id }}</span><br>{{ i.a }} vs {{ i.b }}<br><span class="hint">per {{ i.grain|lower }}{% if not i.enabled %} &middot; disabled{% endif %}</span></a>
+{% else %}<p>No reconciliation is defined yet.</p>{% endfor %}
+</div>
+{% endblock %}

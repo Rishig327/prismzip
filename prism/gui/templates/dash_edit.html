@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "_widget.html" import card with context %}{% block title %}Edit {{ d.name }} &middot; {% endblock %}
+{% block head %}{% if lazy and defn.widgets %}<noscript><meta http-equiv="refresh" content="0; url={{ request.path }}?lazy=0&amp;{{ request.query_string.decode()|e }}"></noscript>{% endif %}{% endblock %}
+{% block body %}{% if dev %}<div class="flash info">Demo mode: the numbers on this page are generated sample data, not PRISM data.</div>{% endif %}<p class="sub"><a href="{{ url_for('dash_gallery') }}">&larr; Dashboards</a></p>
+<div class="dhead"><div><h1>{{ d.name }}</h1><p class="sub" style="margin:0"><span class="badge {{ 'on' if status.startswith('Published') else 'off' }}">{{ status }}</span> &nbsp; draft version {{ d.version }} &middot; owner {{ d.owner }}</p></div>
+  <div class="actions" style="margin:0">
+    <a class="btn ghost small" href="{{ url_for('dash_view', dash_id=d.dashboard_id, draft=1) }}">Preview as viewer</a><a class="btn ghost small" href="{{ url_for('dash_versions', dash_id=d.dashboard_id) }}">Versions</a>
+    {% if can_publish %}<a class="btn ghost small" href="{{ url_for('dash_share', dash_id=d.dashboard_id) }}">Share</a>
+      <form method="post" action="{{ url_for('dash_publish', dash_id=d.dashboard_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ d.version }}"><button class="btn small">Publish v{{ d.version }}</button></form>
+      {% if d.published_version %}<form method="post" action="{{ url_for('dash_unpublish', dash_id=d.dashboard_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost small">Unpublish</button></form>{% endif %}{% endif %}</div></div>
+{% if not can_publish %}<div class="flash info">You can build and preview this dashboard. Publishing and sharing need the "Publish &amp; share" permission: ask a PRISM administrator.</div>{% endif %}
+<details class="card" {{ '' if defn.widgets else 'open' }}><summary><b>Dashboard settings</b></summary>
+<form method="post" action="{{ url_for('dash_settings', dash_id=d.dashboard_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ d.version }}">
+<div class="grid2"><div><label>Name</label><input type="text" name="name" value="{{ d.name }}" maxlength="80" required></div>
+<div><label>Default date range</label><select name="preset">{% for k in presets %}<option value="{{ k }}" {{ 'selected' if defn.date.preset == k }}>{{ k.replace('_', ' ').replace('last', 'Last') }}</option>{% endfor %}</select></div></div>
+<label>Description</label><input type="text" name="description" value="{{ d.description or '' }}" maxlength="300">
+<div class="grid2"><div><label>Viewer filters (up to 4)</label><div class="hint" style="margin-bottom:6px">Fields viewers can filter every widget by, and that charts can filter by when clicked. A "shared" field applies to all datasets that have it.</div>
+  {% for k, f in all_filter_keys.items() %}<label class="check" style="margin:4px 0"><input type="checkbox" name="dfilter" value="{{ k }}" {{ 'checked' if k in defn.filters }}> {{ f.label }}</label>{% endfor %}</div>
+<div><label>Automatic refresh</label><select name="refresh">{% for m in refresh_options %}<option value="{{ m }}" {{ 'selected' if defn.refresh == m }}>{{ 'Off' if m == 0 else 'Every ' ~ m ~ ' minute' ~ ('s' if m > 1 else '') }}</option>{% endfor %}</select><div class="hint">Re-runs the visible widgets while the page is open. Each refresh costs queries: keep it off unless needed.</div></div></div>
+<div class="actions"><button class="btn small">Save settings</button>
+{% if can_archive %}<button class="btn ghost small" formaction="{{ url_for('dash_archive', dash_id=d.dashboard_id) }}" formnovalidate>Archive</button>{% endif %}</div></form></details>
+<div class="card"><b>Add a widget</b> <span class="hint">({{ defn.widgets|length }} of {{ max_widgets }})</span>
+{% if datasets %}<form method="get" action="{{ url_for('dash_widget_new', dash_id=d.dashboard_id) }}" class="toolbar" style="margin-top:10px">
+  <select name="type" aria-label="Widget type">{% for k, v in types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <select name="dataset" aria-label="Dataset">{% for k, ds in datasets.items() %}<option value="{{ k }}">{{ ds.label }}</option>{% endfor %}</select><button class="btn small">Add widget</button></form>
+{% else %}<p class="hint">Your account has no data access yet (Pipeline data / Recon data). Ask a PRISM administrator.</p>{% endif %}</div>
+<div id="dash" data-filters="{{ defn.filters|join(',') }}" data-refresh="0" data-labels="{{ labels|tojson|forceescape }}" data-editor="1">
+<div class="toolbar card" id="layoutbar" style="padding:10px 16px" hidden>
+  <b>Layout</b><span class="hint">Drag a card by its handle to move it, drag its right edge to resize.</span>
+  <button type="button" class="btn ghost small" id="undo" disabled>Undo</button><button type="button" class="btn ghost small" id="redo" disabled>Redo</button>
+  <span id="dirty" class="badge warn" hidden>Unsaved layout changes</span>
+  <form method="post" id="layoutform" action="{{ url_for('dash_layout', dash_id=d.dashboard_id) }}" style="margin-left:auto;display:flex;gap:8px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ d.version }}"><input type="hidden" name="order" id="f_order"><input type="hidden" name="spans" id="f_spans">
+    <button class="btn small" id="savelayout" disabled>Save layout</button><button type="button" class="btn ghost small" id="discard" disabled>Discard</button></form></div>
+<div class="toolbar" style="margin:0 0 4px"><button type="button" class="btn ghost small" id="refresh-now" hidden>Refresh all</button><span class="hint">Widgets load as they scroll into view.</span></div>
+<div id="chips" class="chips"></div>
+<div class="wgrid" id="wgrid">{% for w in defn.widgets %}{{ card(w, results[w.id] if not lazy else None, d, d.version, True, loop.index0, defn.widgets|length, render_url=(url_for('dash_widget_render', dash_id=d.dashboard_id, wid=w.id, draft=1) if lazy else None)) }}{% endfor %}</div></div>
+{% if not lazy %}<p class="hint">{{ tel.queries }} preview queries, {{ '%.1f' % (tel.bytes / 1048576) }} MB scanned.</p>{% endif %}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='echarts.min.js') }}" defer></script><script src="{{ url_for('static', filename='charts_echarts.js') }}" defer></script><script src="{{ url_for('static', filename='dash.js') }}" defer></script><script src="{{ url_for('static', filename='dash_editor.js') }}" defer></script>{% endblock %}

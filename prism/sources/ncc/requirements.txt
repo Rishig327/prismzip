@@ -1,0 +1,2 @@
+# Extra Python packages needed ONLY by the NCC source (installed in the prism-ncc image on top of prism-common).
+# Nothing extra at the moment. Add a package here, not in requirements_worker.txt, when only NCC needs it.

@@ -1,0 +1,31 @@
+# Builds ALL FOUR images of the prism project:  prism-common -> prism-pgw (FROM common),  prism-orchestrator  and  prism-gui
+# Run from the project root:
+#   gcloud builds submit --region=europe-west2 --config=build/cloudbuild.yaml .
+#   (optional: --substitutions=_REPO=europe-west2-docker.pkg.dev/<PROJECT>/prism,_TAG=1.1)
+# To rebuild only one source after a change that is NOT in common/, use build/cloudbuild.source.yaml.
+substitutions:
+  _REPO: europe-west2-docker.pkg.dev/vf-uk-raid-pre-prod/prism
+  _TAG: "1.0"
+steps:
+  - id: common
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "common/Dockerfile", "-t", "${_REPO}/prism-common:${_TAG}", "."]
+  # same Docker daemon as the step above, so FROM finds prism-common locally (no push needed first)
+  - id: pgw
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["common"]
+    args: ["build", "-f", "sources/pgw/Dockerfile", "--build-arg", "COMMON_IMAGE=${_REPO}/prism-common:${_TAG}",
+           "-t", "${_REPO}/prism-pgw:${_TAG}", "."]
+  - id: orchestrator
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-f", "orchestrator/Dockerfile", "-t", "${_REPO}/prism-orchestrator:${_TAG}", "."]
+  - id: gui
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-f", "gui/Dockerfile", "-t", "${_REPO}/prism-gui:${_TAG}", "."]
+images:
+  - "${_REPO}/prism-common:${_TAG}"
+  - "${_REPO}/prism-pgw:${_TAG}"
+  - "${_REPO}/prism-orchestrator:${_TAG}"
+  - "${_REPO}/prism-gui:${_TAG}"

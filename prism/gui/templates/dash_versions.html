@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Versions &middot; {% endblock %}
+{% block body %}<h1>Versions of &ldquo;{{ d.name }}&rdquo;</h1><p class="sub"><a href="{{ url_for('dash_edit', dash_id=d.dashboard_id) }}">&larr; Back to the editor</a> &middot; current draft is version {{ d.version }}{% if d.published_version %}, published version is {{ d.published_version }}{% endif %}</p>
+<div class="wrap"><table><tr><th>Version</th><th>When (UTC)</th><th>Who</th><th>What</th><th></th></tr>{% for v in versions %}<tr><td><b>v{{ v.version }}</b>{% if v.version == d.published_version %} <span class="badge on">published</span>{% endif %}{% if v.version == d.version %} <span class="badge off">current draft</span>{% endif %}</td>
+<td>{{ v.changed_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ v.changed_by }}</td><td>{{ v.note or v.kind }}</td>
+<td>{% if v.version != d.version %}<form method="post" action="{{ url_for('dash_restore', dash_id=d.dashboard_id, version=v.version) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost small">Restore as new draft</button></form>{% endif %}</td></tr>{% endfor %}</table></div>{% endblock %}

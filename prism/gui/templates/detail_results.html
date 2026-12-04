@@ -1,0 +1,129 @@
+{% extends "base.html" %}{% set active = 'alarms' %}{% block title %}Detail Recon &middot; {% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% macro run_button(label) %}<form method="post" action="{{ url_for('detail_run', alarm_id=alarm_id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">{{ label }}</button></form>{% endmacro %}
+{% set stcls = {'MATCHED': 'on', 'VALUE_DIFF': 'warn', 'ONLY_IN_A': 'info', 'ONLY_IN_B': 'info', 'DUPLICATE_KEY': 'bad'} %}
+{% set runcls = {'COMPLETED': 'on', 'FAILED': 'bad', 'REFUSED': 'bad', 'QUEUED': 'info', 'RUNNING': 'info'} %}
+{% block body %}
+<p><a href="{{ url_for('alarm_list') }}">&larr; Alarms</a></p>
+<h1>Detail Recon</h1>
+{% if error %}<div class="card"><b>Could not load.</b> {{ error }} <a class="btn ghost small" href="{{ url_for('detail_results', alarm_id=alarm_id) }}">Try again</a></div>
+{% else %}
+<div class="card">
+  <b>{{ alarm.alarm_name or 'Alarm' }}</b> <span class="badge {{ {'OPEN': 'bad', 'PENDING': 'warn', 'ACKNOWLEDGED': 'info', 'RESOLVED': 'on'}.get(alarm.state, 'off') }}">{{ alarm.state }}</span>
+  <span class="hint">&nbsp;{{ alarm.alarm_id }}</span><br>
+  Reconciliation <b>{{ alarm.recon_id }}</b> &middot; window <b>{{ alarm.window_start|ts }}</b> UTC &middot; type {{ alarm.alarm_type or '—' }} &middot; priority {{ alarm.priority if alarm.priority is not none else '—' }}<br>
+  Dimensions: {% for k, v in dims.items() %}<span class="hint">{{ k }}</span>=<b>{{ v }}</b>{{ ', ' if not loop.last }}{% else %}—{% endfor %}
+</div>
+
+{% if active_run and (not run or run.request_id != active_run.request_id) %}
+<div class="flash info">Run {{ active_run.run_no }} is {{ active_run.status|lower }}. This page refreshes by itself. <a href="{{ url_for('detail_results', alarm_id=alarm_id, run=active_run.request_id) }}">Open it</a></div>{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">Run history of this alarm</h2>
+  {% if runs %}
+  <form method="get" class="toolbar"><label for="runsel">Open run</label>
+    <select id="runsel" name="run">{% for r in runs %}<option value="{{ r.request_id }}" {{ 'selected' if run and r.request_id == run.request_id }}>Run {{ r.run_no }} &middot; {{ r.status|lower }}{% if r.deleted_at %} (deleted){% endif %} &middot; {{ r.requested_at|ts }} &middot; {{ r.requested_by }}</option>{% endfor %}</select>
+    <button class="btn ghost small">Open</button></form>
+  <div class="wrap"><table><tr><th>Run</th><th>Status</th><th>Requested by</th><th>Requested (UTC)</th><th>Finished (UTC)</th><th>Estimated scan</th><th>Processed</th><th></th></tr>
+  {% for r in runs %}<tr><td>{{ r.run_no }}</td><td><span class="badge {{ runcls.get(r.status, 'off') }}">{{ r.status|lower }}</span>{% if r.deleted_at %} <span class="badge off">deleted</span>{% endif %}{% if r.override_by %} <span class="badge warn">limit overridden</span>{% endif %}</td>
+  <td>{{ r.requested_by }}</td><td>{{ r.requested_at|ts }}</td><td>{{ r.finished_at|ts }}</td><td>{{ r.bytes_estimated|bytes }}</td><td>{{ r.bytes_processed|bytes }}</td>
+  <td><a href="{{ url_for('detail_results', alarm_id=alarm_id, run=r.request_id) }}">{{ 'Viewing' if run and r.request_id == run.request_id else 'Open' }}</a></td></tr>{% endfor %}</table></div>
+  {% else %}<p>No Detail Recon has been run for this alarm yet.</p>{% endif %}
+</div>
+
+{% if not run %}
+<div class="card"><h2 style="margin-top:0">No results yet</h2>
+  <p>Detail Recon compares the individual records of the two sources for this alarm's window and dimension values. Nothing has been run for this alarm, so there is nothing to show.</p>
+  {% if can_run %}{{ run_button('Run Detail Recon') }}{% else %}<p class="hint">Ask a Business Analyst to run it. Your role can view results only.</p>{% endif %}</div>
+
+{% elif run.deleted_at %}
+<div class="card"><h2 style="margin-top:0">Run {{ run.run_no }}: results deleted</h2>
+  <p>An administrator deleted the results of this run on {{ run.deleted_at|ts }} UTC (by {{ run.deleted_by }}{% if run.delete_reason %}: {{ run.delete_reason }}{% endif %}). The request stays in the history.</p>
+  {% if can_run and not active_run %}{{ run_button('Run Detail Recon again') }}{% endif %}</div>
+
+{% elif run.status == 'QUEUED' %}
+<div class="card"><h2 style="margin-top:0">Run {{ run.run_no }}: queued</h2><p>The request is waiting for the Detail Recon worker (requested {{ run.requested_at|ts }} UTC by {{ run.requested_by }}). Estimated scan {{ run.bytes_estimated|bytes }}. This page refreshes every few seconds; you can leave and come back.</p></div>
+
+{% elif run.status == 'RUNNING' %}
+<div class="card"><h2 style="margin-top:0">Run {{ run.run_no }}: running</h2><p>Started {{ run.started_at|ts }} UTC. Large windows can take several minutes. This page refreshes every few seconds; you can leave and come back.</p></div>
+
+{% elif run.status == 'FAILED' %}
+<div class="card"><h2 style="margin-top:0">Run {{ run.run_no }}: failed</h2>
+  <p>Detail Recon could not be completed. The problem has been logged. If it happens again, give this request id to an administrator: <code>{{ run.request_id }}</code></p>
+  {% if can_run and not active_run %}{{ run_button('Run Detail Recon again') }}{% endif %}</div>
+
+{% elif run.status == 'REFUSED' %}
+<div class="card"><h2 style="margin-top:0">Run {{ run.run_no }}: not started (scan limit)</h2>
+  <p>{{ run.refusal_reason }}</p>
+  <p>Estimated scan <b>{{ run.bytes_estimated|bytes }}</b>, limit <b>{{ run.bytes_limit|bytes }}</b>.</p>
+  {% if can_admin and not active_run %}
+  <form method="post" action="{{ url_for('detail_run', alarm_id=alarm_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="ovr">Override the limit (administrator, recorded in the audit log). Reason</label>
+    <input type="text" id="ovr" name="override_reason" maxlength="300" required minlength="5" placeholder="e.g. month-end investigation INC-123">
+    <p><button class="btn small">Run anyway</button></p></form>
+  {% else %}<p class="hint">Only an administrator can run a Detail Recon above the limit. Ask one, quoting request id <code>{{ run.request_id }}</code>.</p>{% endif %}</div>
+
+{% else %}{# COMPLETED #}
+<div class="card">
+  <h2 style="margin-top:0">Run {{ run.run_no }} &middot; summary</h2>
+  <p class="hint">Requested {{ run.requested_at|ts }} UTC by {{ run.requested_by }}; finished {{ run.finished_at|ts }} UTC. Scan {{ run.bytes_processed|bytes }} (estimate {{ run.bytes_estimated|bytes }}).
+  {% if run.override_by %}Limit overridden by {{ run.override_by }}: {{ run.override_reason }}.{% endif %}
+  Source A records: <b>{{ run.source_a_records if run.source_a_records is not none else '—' }}</b>, source B records: <b>{{ run.source_b_records if run.source_b_records is not none else '—' }}</b>.</p>
+  <div class="tiles">
+  {% for st, n in (('MATCHED', run.matched_count), ('VALUE_DIFF', run.value_diff_count), ('ONLY_IN_A', run.only_in_a_count), ('ONLY_IN_B', run.only_in_b_count), ('DUPLICATE_KEY', run.duplicate_record_count)) %}
+    <a class="tile" href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id, status=st) }}"><b>{{ n if n is not none else '—' }}</b><span class="badge {{ stcls[st] }}">{{ st }}</span>
+    {% if st == 'DUPLICATE_KEY' %}<br><span class="hint">records of {{ run.duplicate_key_count if run.duplicate_key_count is not none else '—' }} duplicated key(s)</span>{% endif %}</a>
+  {% endfor %}</div>
+</div>
+
+{% set empty_a = run.source_a_records == 0 %}{% set empty_b = run.source_b_records == 0 %}
+{% if empty_a or empty_b %}
+<div class="card" id="dr-why-empty"><h2 style="margin-top:0">{% if empty_a and empty_b %}No records on either side{% else %}Records on one side only{% endif %}</h2>
+  {% if alarm.alarm_type in ('MISSING_IN_A', 'MISSING_IN_B') and not (empty_a and empty_b) %}
+  <p>This is a <b>{{ alarm.alarm_type }}</b> alarm, so records exist on one side only and the other side has none for this window and these dimension values. The records found are listed below as
+     <span class="badge">{{ 'ONLY_IN_A' if empty_b else 'ONLY_IN_B' }}</span>; a mismatch alarm shows the records of both sides.</p>
+  {% elif empty_a and empty_b %}
+  <p>The aggregate side of this alarm had data, so the detail tables should have records too. The cause is usually in the reconciliation definition (<code>detail</code> block) or in the data:</p>
+  {% endif %}
+  {% for side, is_empty in (('A', empty_a), ('B', empty_b)) %}{% if is_empty %}
+    {% set sc = (run.scope or {}).get(side) %}
+    <p><b>Source {{ side }}:</b>
+    {% if sc is none %}no records were found for this window and these dimension values (no further detail was recorded).
+    {% elif sc.in_window == 0 %}the detail table holds <b>0 rows</b> for this window at all. Check that the data of this window is loaded, and the detail table, its <code>where</code> filter, <code>window_expr_{{ side|lower }}</code> and <code>partition_col_{{ side|lower }}</code>.
+    {% elif sc.in_scope == 0 %}the detail table holds <b>{{ sc.in_window }} row(s)</b> in this window, but <b>none with this alarm's dimension values</b>. Check <code>detail.dimensions</code> for side {{ side }}: the expression and the way the values are written (case, spaces, NULL / UNKNOWN, numeric codes) must give the same values as the aggregate table.
+    {% else %}the detail table holds {{ sc.in_scope }} matching row(s) now, but the run read none: run it again.{% endif %}</p>
+  {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+{% if results is none %}
+<div class="flash error">{{ result_error or 'The results could not be loaded.' }} <a href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id) }}">Try again</a></div>
+{% else %}
+<form method="get" class="card toolbar" style="align-items:end"><input type="hidden" name="run" value="{{ run.request_id }}">
+  <div><label for="st">Status</label><select id="st" name="status"><option value="">All five</option>{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label for="kq">Matching key contains</label><input type="text" id="kq" name="key" value="{{ key_q }}" maxlength="200"></div>
+  <div><label for="rq">Source record id contains</label><input type="text" id="rq" name="rid" value="{{ rid_q }}" maxlength="200"></div>
+  <button class="btn small">Search</button> <a class="btn ghost small" href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id) }}">Clear</a>
+</form>
+<div class="wrap"><table>
+<tr><th>Status</th><th>Matching key</th><th>Side</th><th>Record id A</th><th>Record id B</th><th>File A</th><th>File B</th><th>Values A</th><th>Values B</th><th>Differs in</th><th>Records A / B</th></tr>
+{% for r in results.rows %}<tr><td><span class="badge {{ stcls.get(r.status, 'off') }}">{{ r.status }}</span></td>
+<td><code>{{ r.record_key }}</code></td><td>{{ r.side or '' }}</td><td>{{ r.a_record_id or '' }}</td><td>{{ r.b_record_id or '' }}</td><td>{{ r.a_file_id or '' }}</td><td>{{ r.b_file_id or '' }}</td>
+<td><code>{{ r.a_values or '' }}</code></td><td><code>{{ r.b_values or '' }}</code></td><td>{{ r.diff_fields or '' }}</td><td>{{ r.dup_count_a if r.dup_count_a is not none else '' }} / {{ r.dup_count_b if r.dup_count_b is not none else '' }}</td></tr>
+{% else %}<tr><td colspan="11">{% if status or key_q or rid_q %}No record matches this filter. <a href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id) }}">Clear the filter</a>.
+{% else %}The run completed but found no records on either side for this alarm's window and dimension values. Check the detail table filters in the reconciliation definition.{% endif %}</td></tr>{% endfor %}
+</table></div>
+<p class="pager">{{ results.total }} record(s){% if pages > 1 %} &middot; page {{ page }} of {{ pages }}
+{% if page > 1 %}<a href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id, status=status or none, key=key_q or none, rid=rid_q or none, page=page - 1) }}">&larr; Previous</a>{% endif %}
+{% if page < pages %}<a href="{{ url_for('detail_results', alarm_id=alarm_id, run=run.request_id, status=status or none, key=key_q or none, rid=rid_q or none, page=page + 1) }}">Next &rarr;</a>{% endif %}{% endif %}</p>
+{% endif %}
+
+{% if can_run and not active_run %}<p>{{ run_button('Run Detail Recon again') }}</p>{% endif %}
+{% if can_admin %}
+<details class="card"><summary>Administrator: delete the results of this run</summary>
+  <form method="post" action="{{ url_for('detail_delete', alarm_id=alarm_id, request_id=run.request_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="why">Reason (kept in the audit log)</label><input type="text" id="why" name="reason" maxlength="300" required minlength="5">
+    <p><button class="btn small">Delete this run's results</button></p></form></details>{% endif %}
+{% endif %}{# COMPLETED #}
+{% endif %}{# error #}
+{% endblock %}

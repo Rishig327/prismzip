@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% set active = 'recon' %}{% block title %}{{ rid }} history &middot; {% endblock %}
+{% block body %}<h1>Reconciliation history: {{ rid }}</h1><p class="sub"><a href="{{ url_for('recon') }}">&larr; All reconciliations</a></p>
+{% for r in rows %}<details class="card" {% if loop.first %}open{% endif %}><summary><b>{{ r.changed_at }}</b> · {{ r.changed_by or 'unknown' }} · {{ 'enabled' if r.enabled else 'disabled' }}{% if r.note %} · {{ r.note }}{% endif %}</summary><pre>{{ dumps(r.definition) }}</pre></details>{% else %}<div class="card">No version history found.</div>{% endfor %}{% endblock %}

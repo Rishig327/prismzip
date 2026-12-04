@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% set active = 'sources' %}{% block title %}{{ 'New source' if creating else 'Edit ' ~ name }} &middot; {% endblock %}
+{% block body %}<h1>{{ 'New source' if creating else 'Edit ' ~ name }}</h1>
+<p class="sub"><a href="{{ url_for('sources') if creating else url_for('source_detail', name=name) }}">&larr; {{ 'All sources' if creating else name }}</a></p>
+{% if creating %}<div class="card"><form method="get" action="{{ url_for('source_new') }}"><b>Start from the settings of an existing source</b>
+<div class="hint">Paths and table names are copied with the source name replaced. Check every value before saving.</div>
+<div class="actions"><input type="text" name="name" placeholder="New source name, e.g. NCC" value="{{ name }}" maxlength="32" style="max-width:240px">
+<select name="copy" style="max-width:200px">{% for s in existing %}<option {{ 'selected' if s == copy_of }}>{{ s }}</option>{% endfor %}</select><button class="btn ghost small">Fill the form</button></div></form></div>{% endif %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if copy_of %}<input type="hidden" name="copy_of" value="{{ copy_of }}">{% endif %}
+<div class="card narrow" style="max-width:760px">
+{% if creating %}<label>Source name</label><input type="text" name="source_type" required maxlength="32" value="{{ name }}" style="text-transform:uppercase">
+<div class="hint">Capital letters, digits and underscore, e.g. NCC. It cannot be changed later. It is used in file paths, job names and table names.</div>{% endif %}
+<label class="check"><input type="checkbox" name="enabled" {{ 'checked' if text.enabled }} {{ '' if can else 'disabled' }}> Enabled</label>
+<div class="hint">A disabled source is skipped by every run. A source without approved transformation code cannot start either.</div>
+{% for title, fields in groups %}<h2>{{ title }}</h2>
+{% for col, label, hint in fields %}{% if col in choices %}<label>{{ label }}</label><select name="{{ col }}" {{ '' if can else 'disabled' }}>{% for c in choices[col] %}<option {{ 'selected' if text[col] == c }}>{{ c }}</option>{% endfor %}</select>
+{% elif col in ('allow_empty_files', 'skip_if_running') %}<label class="check"><input type="checkbox" name="{{ col }}" {{ 'checked' if text[col] }} {{ '' if can else 'disabled' }}> {{ label }}</label>
+{% else %}<label>{{ label }}</label><input type="text" name="{{ col }}" value="{{ text[col] }}" {{ '' if can else 'disabled' }}>{% endif %}<div class="hint">{{ hint }}</div>
+{% endfor %}{% endfor %}
+{% if can %}<label>Note (optional)</label><input type="text" name="note" maxlength="200">
+<div class="actions"><button class="btn">{{ 'Create source' if creating else 'Save changes' }}</button><a class="btn ghost" href="{{ url_for('sources') if creating else url_for('source_detail', name=name) }}">Cancel</a></div>
+{% if not creating %}<div class="hint">Saving adds a new version; the old one stays in History. Only changed values are recorded.</div>{% endif %}{% endif %}
+</div></form>{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% set active = 'recon_dash' %}{% block title %}Recon dashboards &middot; {% endblock %}
+{% block body %}
+<h1>Reconciliation dashboards</h1>
+<p class="sub">One dashboard per reconciliation: the comparison of the two sources per window, and the aggregated data behind it. Titles, labels, measures and columns come from each reconciliation's configuration.</p>
+<div class="tiles">
+{% for i in items %}<a class="tile" href="{{ url_for('recon_dash_view', recon_id=i.id) }}"><b>{{ i.title }}</b>
+  <span class="hint">{{ i.id }}</span><br>{{ i.a }} vs {{ i.b }}<br><span class="hint">per {{ i.grain|lower }} &middot; {{ i.measures }} measure(s){% if not i.enabled %} &middot; disabled{% endif %}</span></a>
+{% else %}<p>No reconciliation is defined yet.</p>{% endfor %}
+</div>
+{% endblock %}

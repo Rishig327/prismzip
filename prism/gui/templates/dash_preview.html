@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Preview &middot; {% endblock %}
+{% block body %}<h1>{{ ds.label }}: preview</h1><p class="sub"><a href="{{ url_for('dash_catalog') }}">&larr; Data catalog</a> &middot; newest 20 rows of the last 7 days, approved columns only.</p>
+{% if r.kind == 'error' %}<div class="flash error">{{ r.message }}</div>{% elif r.kind == 'empty' %}<div class="card">No rows in the last 7 days.</div>
+{% else %}<div class="card wrap"><table class="dtable"><tr>{% for h in r.head %}<th>{{ h.label }}</th>{% endfor %}</tr>{% for row in r.rows %}<tr>{% for c in row %}<td>{{ c.v }}</td>{% endfor %}</tr>{% endfor %}</table></div>{% endif %}{% endblock %}

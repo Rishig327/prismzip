@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% set active = 'lookups' %}{% block title %}Lookups &middot; {% endblock %}
+{% block body %}<h1>Lookups</h1><p class="sub">Definitions the pipeline reads from <code>prism_lookup_config</code>. Changes apply from the next run.</p>
+{% if allowed(perms, 'lookups', EDIT) %}<p><a class="btn" href="{{ url_for('lookup_edit') }}">New lookup</a></p>{% endif %}
+<div class="wrap"><table><tr><th>Lookup</th><th>Table</th><th>Match</th><th>Key fields</th><th>Value fields</th><th>Status</th><th>Last change</th><th></th></tr>
+{% for name, r in rows %}<tr><td><b>{{ name }}</b></td><td>{{ r.table_name }}</td><td>{{ r.match_type }}</td><td>{{ r.key_fields|join(', ') }}</td><td>{{ r.value_fields|join(', ') }}</td>
+<td><span class="badge {{ 'on' if r.enabled else 'off' }}">{{ 'enabled' if r.enabled else 'disabled' }}</span></td><td>{{ r.changed_at.strftime('%Y-%m-%d %H:%M') if r.changed_at }}<br><span class="hint">{{ r.changed_by }}</span></td>
+<td><a href="{{ url_for('lookup_edit', name=name) }}">{{ 'Edit' if allowed(perms, 'lookups', EDIT) else 'View' }}</a></td></tr>{% endfor %}</table></div>{% endblock %}

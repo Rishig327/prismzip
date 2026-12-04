@@ -1,0 +1,17 @@
+{
+  "grain": "HOUR",
+  "trigger": "changed",
+  "readiness_table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_READINESS",
+  "lookback_days": 2,
+  "settle_hours": 1,
+  "side_a": {"label": "PGW", "table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_PGW", "window_expr": "window_hour", "source_types": ["PGW"]},
+  "side_b": {"label": "NCC", "table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_NCC", "window_expr": "window_hour", "source_types": ["NCC"]},
+  "dimensions": [
+    {"name": "call_type",  "a": "call_type",  "b": "call_type"},
+    {"name": "event_type", "a": "event_type", "b": "event_type"}
+  ],
+  "measures": [
+    {"name": "records",     "a": "SUM(records)",     "b": "SUM(records)"},
+    {"name": "data_volume", "a": "SUM(data_volume)", "b": "SUM(data_volume)", "pct_tol": 0.5}
+  ]
+}

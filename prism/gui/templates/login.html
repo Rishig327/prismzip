@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Sign in &middot; {% endblock %}
+{% block body %}<div class="login"><div class="card">
+  <img class="logo" src="{{ url_for('static', filename='logo-full.png') }}" alt="VOIS PRISM">
+  <p class="tag">Predictive Revenue-Insights &amp; Intelligent Services Monitoring</p>
+  {% for c, m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
+  <form method="post" autocomplete="off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next }}">
+    <label for="username">Username</label><input type="text" id="username" name="username" autofocus required autocapitalize="none" spellcheck="false">
+    <label for="password">Password</label><input type="password" id="password" name="password" required autocomplete="current-password">
+    <div class="actions"><button class="btn" style="width:100%">Sign in</button></div>
+  </form>
+  <p class="hint" style="text-align:center;margin-top:16px">Forgotten your password? Ask a PRISM administrator to reset it.</p>
+</div></div>{% endblock %}

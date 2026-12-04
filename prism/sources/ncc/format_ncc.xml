@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<Root>
+  <Module name="GenericRecordTypes">
+	<Type name="SPSRecord" type="CHOICE" schema="Start">
+			<Member name="genericRecord" type="GenericRecord" tag="17"/>
+	</Type>
+    <Type name="GenericRecord" type="SET" >
+      <Member name="recordType" type="OCTET STRING" tag="0"/>
+      <Member name="recordElements" type="SEQUENCE OF" element="RecordElement" optional="True" tag="1"/>
+      <Member name="recordExtensions" type="SEQUENCE OF" element="GenericRecordExtension" optional="True" tag="2"/>
+    </Type>
+    <Type name="GenericRecordExtension" type="SEQUENCE">
+      <Member name="recordProperty" type="OCTET STRING" skip="False" optional="True" tag="0"/>
+      <Member name="recordElements" type="SEQUENCE OF" element="RecordElement" optional="True" tag="1"/>
+      <Member name="recordSubExtensions" type="SEQUENCE OF" element="GenericRecordExtension" optional="True" tag="2"/>
+    </Type>
+    <Type name="RecordElement" type="SEQUENCE">
+      <Member name="varName" type="OCTET STRING" optional="True" tag="0"/>
+      <Member name="varValue" type="OCTET STRING" optional="True" tag="1"/>
+    </Type>
+  </Module>
+</Root>

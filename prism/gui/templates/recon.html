@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% set active = 'recon' %}{% block title %}Reconciliation &middot; {% endblock %}
+{% block body %}
+<h1>Reconciliation</h1>
+<p class="sub">Manage reconciliation definitions. Every successful save creates a new version; the runner continues to use the same validation and execution logic.
+{% if allowed(perms, 'recon', EDIT) %}<a class="btn small" href="{{ url_for('recon_new') }}">New reconciliation</a>{% else %}You have view-only access. Ask an administrator for Edit access to change definitions.{% endif %}</p>
+<div class="wrap"><table><tr><th>Reconciliation</th><th>Status</th><th>Grain</th><th>Trigger</th><th>Side A</th><th>Side B</th><th>Dimensions</th><th>Measures</th><th></th></tr>
+{% for rid, d in rows %}<tr>
+<td><b>{{ rid }}</b>{% if d.description %}<br><span class="hint">{{ d.description }}</span>{% endif %}</td>
+<td><span class="badge {{ 'on' if d.enabled else 'off' }}">{{ 'enabled' if d.enabled else 'disabled' }}</span></td>
+<td>{{ d.grain or '—' }}</td><td>{{ d.trigger or 'schedule' }}</td>
+<td>{{ (d.side_a or {}).get('label', 'SIDE_A') }}</td><td>{{ (d.side_b or {}).get('label', 'SIDE_B') }}</td>
+<td>{{ d.dimensions|length }}</td><td>{{ d.measures|length }}</td>
+<td class="actions"><a class="btn ghost small" href="{{ url_for('recon_edit', rid=rid) }}">{{ 'Edit' if allowed(perms, 'recon', EDIT) else 'View' }}</a> <a class="btn ghost small" href="{{ url_for('recon_history', rid=rid) }}">History</a></td>
+</tr>{% else %}<tr><td colspan="9">No reconciliation definitions yet.</td></tr>{% endfor %}</table></div>
+{% if rows %}<h2>Definition preview</h2>{% for rid, d in rows %}<details class="card"><summary><b>{{ rid }}</b> — view stored definition</summary><pre>{{ dumps(d) }}</pre></details>{% endfor %}{% endif %}
+{% endblock %}

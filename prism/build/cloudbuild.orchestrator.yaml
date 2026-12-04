@@ -1,0 +1,9 @@
+# Builds ONLY the orchestrator image (independent of the Dataflow images).
+#   gcloud builds submit --region=europe-west2 --config=build/cloudbuild.orchestrator.yaml --substitutions=_TAG=1.0 .
+substitutions:
+  _REPO: europe-west2-docker.pkg.dev/vf-uk-raid-pre-prod/prism
+  _TAG: "1.0"
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "orchestrator/Dockerfile", "-t", "${_REPO}/prism-orchestrator:${_TAG}", "."]
+images: ["${_REPO}/prism-orchestrator:${_TAG}"]

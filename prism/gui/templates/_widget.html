@@ -1,0 +1,26 @@
+{# one widget BODY (also returned alone by the lazy-load endpoint) #}
+{% macro body(w, r) %}
+  {% if r.kind == 'denied' %}<div class="wmsg">You do not have access to the data behind this widget.</div>
+  {% elif r.kind == 'error' %}<div class="wmsg err">{{ r.message }}</div>
+  {% elif r.kind == 'empty' %}<div class="wmsg">No data for this period and filters.</div>
+  {% elif r.kind == 'kpi' %}<div class="kpi">{{ r.value }}{% if r.unit %}<small>{{ r.unit }}</small>{% endif %}</div>
+    {% if r.delta %}<div class="delta {{ r.delta.tone }}">{% if r.delta.arrow %}<b>{{ r.delta.arrow }} {{ r.delta.text }}</b> vs previous period{% if r.delta.prev %} ({{ r.delta.prev }}){% endif %}{% else %}{{ r.delta.text }}{% endif %}</div>{% endif %}
+  {% elif r.kind == 'svg' %}<div class="chartbox{{ ' donutbox' if w.type == 'donut' and not r.option }}{{ ' echart-host' if r.option }}"{% if r.option %} data-option="{{ r.option|tojson|forceescape }}" data-height="{{ r.height }}"{% endif %}>{{ r.svg }}</div>{% if r.legend %}<ul class="legend">{% for name, color, detail in r.legend %}<li data-s="{{ name }}"><i style="background:{{ color }}"></i>{{ name }}{% if detail %} <span class="hint">{{ detail }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% if r.truncated %}<p class="hint">Showing the first {{ w.limit }} rows. Narrow the filters to see everything.</p>{% endif %}
+  {% elif r.kind == 'table' %}<div class="wrap"><table class="dtable"><tr>{% for h in r.head %}<th{% if h.num %} class="num"{% endif %}>{{ h.label }}</th>{% endfor %}</tr>{% for row in r.rows %}<tr>{% for c in row %}<td{% if c.num %} class="num"{% endif %}>{{ c.v }}</td>{% endfor %}</tr>{% endfor %}</table></div>{% if r.truncated %}<p class="hint">Showing the first {{ w.limit }} rows.</p>{% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% macro card(w, r, d=None, ver=None, editing=False, idx=0, n=0, render_url=None) %}
+<section class="wcard span{{ w.span }}" data-wid="{{ w.id }}" data-span="{{ w.span }}">
+  <header><div><h3>{% if editing %}<span class="dh" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>{% endif %}{{ w.title }}</h3>{% if w.description %}<p class="hint">{{ w.description }}</p>{% endif %}</div>
+  {% if editing %}<div class="wtools">
+    {% if idx > 0 %}<form method="post" action="{{ url_for('dash_widget_move', dash_id=d.dashboard_id, wid=w.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ ver }}"><input type="hidden" name="dir" value="up"><button class="iconbtn" title="Move earlier" aria-label="Move earlier">&uarr;</button></form>{% endif %}
+    {% if idx < n - 1 %}<form method="post" action="{{ url_for('dash_widget_move', dash_id=d.dashboard_id, wid=w.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ ver }}"><input type="hidden" name="dir" value="down"><button class="iconbtn" title="Move later" aria-label="Move later">&darr;</button></form>{% endif %}
+    <a class="iconbtn" href="{{ url_for('dash_widget_edit', dash_id=d.dashboard_id, wid=w.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('dash_widget_delete', dash_id=d.dashboard_id, wid=w.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ ver }}"><button class="iconbtn danger">Remove</button></form>
+  </div>{% endif %}</header>
+  {% if render_url %}<div class="wbody" data-render="{{ render_url }}"><div class="skeleton" aria-busy="true">Loading&hellip;</div></div>
+  {% else %}<div class="wbody">{{ body(w, r) }}</div>{% endif %}
+  {% if editing %}<span class="rz" tabindex="0" role="slider" aria-label="Widget width in columns" aria-valuemin="3" aria-valuemax="12" aria-valuenow="{{ w.span }}" title="Drag to resize"></span>{% endif %}
+</section>
+{% endmacro %}

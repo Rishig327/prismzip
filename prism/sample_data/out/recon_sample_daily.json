@@ -1,0 +1,77 @@
+{
+  "grain": "DAY",
+  "trigger": "schedule",
+  "readiness_table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_READINESS",
+  "lookback_days": 365,
+  "settle_hours": 6,
+  "side_a": {
+    "label": "PGW",
+    "table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_PGW",
+    "window_expr": "window_hour",
+    "source_types": [
+      "PGW"
+    ],
+    "where": "TRUE"
+  },
+  "side_b": {
+    "label": "NCC",
+    "table": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_AGG_NCC",
+    "window_expr": "window_hour",
+    "source_types": [
+      "NCC"
+    ],
+    "where": "CALL_TYPE IN ('DATA_PARTIAL','DATARECORDS')"
+  },
+  "dimensions": [
+    {
+      "name": "ROAMING_TYPE",
+      "a": "ROAMING_TYPE",
+      "b": "ROAMING_TYPE"
+    }
+  ],
+  "measures": [
+    {
+      "name": "cdr_count",
+      "a": "SUM(cdr_count)",
+      "b": "SUM(cdr_count)"
+    }
+  ],
+  "detail": {
+    "key": [
+      {
+        "name": "session_id",
+        "a": "SESSION_ID",
+        "b": "RDR_CHARGING_ID"
+      }
+    ],
+    "compare": [
+      {
+        "name": "data_volume",
+        "a": "SUM(MES_DATA_VOLUME)",
+        "b": "SUM(MES_DATA_VOLUME)",
+        "tol": 0
+      },
+      {
+        "name": "charged",
+        "a": "SUM(MES_CHARGED_AMOUNT)",
+        "b": "SUM(MES_CHARGED_AMOUNT)",
+        "tol": 1e-05
+      }
+    ],
+    "table_a": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_EVENTS_DETAIL_PGW",
+    "table_b": "vf-uk-raid-pre-prod.VPDB_DAT.VP_T_EVENTS_DETAIL_NCC",
+    "window_expr_a": "COALESCE(SAFE.PARSE_TIMESTAMP('%Y-%m-%d-%H%M%S', STARTTIME), TIMESTAMP(EVT_DATE))",
+    "window_expr_b": "COALESCE(SAFE.PARSE_TIMESTAMP('%Y-%m-%d-%H:%M:%S', STARTTIME), TIMESTAMP(EVT_DATE))",
+    "where_a": "TRUE",
+    "where_b": "CALL_TYPE IN ('DATA_PARTIAL','DATARECORDS')",
+    "partition_col_a": "EVT_DATE",
+    "partition_col_b": "EVT_DATE",
+    "dimensions": [
+      {
+        "name": "ROAMING_TYPE",
+        "a": "CASE WHEN FILTER_CODE = 'FILTERED-ROAM' THEN '1' ELSE '0' END",
+        "b": "CASE WHEN RDR_ROAMING_INDICATOR = 'HOME' THEN '0' ELSE '1' END"
+      }
+    ]
+  }
+}

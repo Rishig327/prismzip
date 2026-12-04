@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Diff {{ source }} &middot; {% endblock %}
+{% block body %}<p class="sub"><a href="{{ url_for('code_home', name=source) }}">&larr; Transformation code &middot; {{ source }}</a></p>
+<h1>{{ source }}: {{ a }} &rarr; {{ b }}</h1><p class="sub"><span class="badge on">+{{ added }}</span> <span class="badge warn">&minus;{{ removed }}</span> lines</p>
+{% if same %}<div class="card">The two versions are identical.</div>{% else %}<div class="codebox"><table class="code diff">{% for r in rows %}
+{% if r.kind == 'hunk' %}<tr class="hunk"><td class="ln"></td><td class="ln"></td><td class="src">{{ r.text }}</td></tr>
+{% else %}<tr class="{{ r.kind }}"><td class="ln">{{ r.a or '' }}</td><td class="ln">{{ r.b or '' }}</td><td class="src"><span class="sg">{{ '+' if r.kind == 'add' else '-' if r.kind == 'del' else ' ' }}</span>{{ r.text }}</td></tr>{% endif %}{% endfor %}</table></div>{% endif %}{% endblock %}

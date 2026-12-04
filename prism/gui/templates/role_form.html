@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% set active = 'roles' %}{% block title %}{{ 'New role' if creating else role.role_name }} &middot; {% endblock %}
+{% block body %}{% set can = allowed(perms, 'roles', EDIT) %}<h1>{{ 'New role' if creating else role.role_name }}</h1><p class="sub"><a href="{{ url_for('roles') }}">&larr; All roles</a></p>
+<div class="card narrow"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if creating %}<label>Role name</label><input type="text" name="role_name" required value="{{ role.role_name }}" autocapitalize="none"><div class="hint">Lower case letters, digits, - and _.</div>{% endif %}
+<label>Description</label><input type="text" name="description" value="{{ role.description or '' }}" maxlength="200" {{ '' if can else 'disabled' }}>
+<label>Module access</label><table>{% for key, spec in MODULES.items() %}<tr class="permrow"><td><b>{{ spec.label }}</b><div class="hint">{{ spec.about }}</div></td><td><select name="p_{{ key }}" {{ '' if can else 'disabled' }}>{% for lv in range(spec.max + 1) %}<option value="{{ lv }}" {{ 'selected' if perms[key] == lv }}>{{ LEVELS[lv] }}</option>{% endfor %}</select></td></tr>{% endfor %}</table>
+<label class="check"><input type="checkbox" name="enabled" {{ 'checked' if role.enabled }} {{ '' if can else 'disabled' }}> Enabled</label><div class="hint">A disabled role gives its users no module access (except their per-user overrides).</div>
+{% if can %}<div class="actions"><button class="btn">Save</button><a class="btn ghost" href="{{ url_for('roles') }}">Cancel</a></div>{% endif %}</form></div>{% endblock %}

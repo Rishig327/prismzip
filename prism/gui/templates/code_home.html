@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_findings.html" import findings %}{% from "_approval.html" import approval with context %}{% block title %}{{ source }} code &middot; {% endblock %}
+{% block body %}<p class="sub"><a href="{{ url_for('source_detail', name=source) }}">&larr; {{ source }}</a></p>
+<div class="dhead"><div><h1>Transformation code &middot; {{ source }}</h1><p class="sub" style="margin:0">The Python that turns each decoded record into detail-table rows. Stored in the table <code>prism_transform_code</code>; every job runs one exact approved version.</p></div>
+<div class="actions" style="margin:0"><a class="btn ghost small" href="{{ url_for('code_history', name=source) }}">History</a>{% if can_edit and (cur or draft) %}<a class="btn small" href="{{ url_for('code_edit', name=source) }}">{{ 'Continue the draft' if draft else 'Edit' }}</a>{% endif %}</div></div>
+{% if not cur and not draft %}<div class="flash info"><b>No transformation code is loaded for {{ source }} yet.</b> Nothing can be viewed or edited until an administrator loads version 1 (<code>python gui/manage.py seed-transform {{ source }} FILE</code>). Until then the orchestrator will not start {{ source }} runs.</div>{% endif %}
+<div class="grid2">
+<div class="card"><h2 style="margin-top:0">Current version</h2>
+{% if cur %}<p><span class="badge on">v{{ cur.version }}</span> <span class="hint">used by the next runs</span></p>
+<p>Approved by <b>{{ cur.approved_by }}</b> on {{ cur.approved_at.strftime('%Y-%m-%d %H:%M') }} UTC{% if cur.note %}<br><span class="hint">{{ cur.note }}</span>{% endif %}</p>
+<p class="hint">Fingerprint (SHA-256): <code>{{ cur.code_sha256[:16] }}&hellip;</code> &middot; last edited by {{ cur.edited_by or '-' }}</p>
+<div class="actions"><a class="btn ghost small" href="{{ url_for('code_view', name=source) }}">View code</a><a class="btn ghost small" href="{{ url_for('code_download', name=source) }}">Download</a></div>
+{% else %}<p>No approved version yet. Load version 1 with <code>python gui/manage.py seed-transform</code>.</p>{% endif %}</div>
+<div class="card"><h2 style="margin-top:0">Draft</h2>
+{% if draft %}<p><span class="badge warn">open</span> based on v{{ draft.version }}; becomes <b>v{{ (cur.version if cur else 0) + 1 }}</b> when approved</p>
+<p>Last change by <b>{{ draft.edited_by }}</b> on {{ draft.changed_at.strftime('%Y-%m-%d %H:%M') }} UTC<br>
+{% if draft.validation_ok %}<span class="badge on">validated</span> {{ draft.validation_at.strftime('%Y-%m-%d %H:%M') }}{% elif draft.validation_ok is none %}<span class="badge off">not validated since the last change</span>{% else %}<span class="badge warn">validation failed</span>{% endif %}</p>
+<div class="actions"><a class="btn ghost small" href="{{ url_for('code_diff', name=source) }}">Changes vs current</a><a class="btn ghost small" href="{{ url_for('code_view', name=source, version='draft') }}">View draft</a>
+{% if can_edit %}<a class="btn small" href="{{ url_for('code_edit', name=source) }}">Edit</a>{% endif %}</div>
+{% else %}<p class="hint">No draft. Editing starts one from the current version; there is only ever one draft per source and everyone edits that same draft until it is approved or discarded.</p>{% endif %}</div>
+</div>
+{% if draft %}<div class="card"><h2 style="margin-top:0">Approval of the draft</h2>{{ approval(source, draft, cur, can_approve, can_edit or can_approve, four_eyes, me) }}</div>{% endif %}
+<h2>Versions</h2>
+<div class="wrap"><table><tr><th>Version</th><th>Approved by</th><th>When (UTC)</th><th>Note</th><th></th></tr>{% for v in versions %}<tr><td><b>v{{ v.version }}</b>{% if loop.first %} <span class="badge on">current</span>{% endif %}</td><td>{{ v.approved_by }}</td><td>{{ v.approved_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ v.note or '' }}</td>
+<td><a href="{{ url_for('code_view', name=source, version=v.version) }}">View</a>{% if not loop.first %} &middot; <a href="{{ url_for('code_diff', name=source, a=v.version, b=versions[0].version) }}">Diff with current</a>{% endif %}</td></tr>{% else %}<tr><td colspan="5" class="hint">No versions yet.</td></tr>{% endfor %}</table></div>
+<h2>Recent activity</h2>
+<div class="wrap"><table class="dtable"><tr><th>When (UTC)</th><th>Who</th><th>What</th><th>Note</th></tr>{% for e in events %}<tr><td>{{ e.changed_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ e.changed_by }}</td><td>{{ e.state }} / {{ e.kind }}{% if e.state == 'APPROVED' %} v{{ e.version }}{% endif %}</td><td>{{ e.note or '' }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

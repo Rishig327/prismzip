@@ -1,0 +1,12 @@
+# Builds ONE source image on top of an already pushed prism-common (pulled from the registry).
+#   gcloud builds submit --region=europe-west2 --config=build/cloudbuild.source.yaml --substitutions=_SOURCE=pgw,_TAG=1.0 .
+# Needs sources/<_SOURCE>/Dockerfile. Use build/cloudbuild.yaml instead when anything in common/ changed.
+substitutions:
+  _REPO: europe-west2-docker.pkg.dev/vf-uk-raid-pre-prod/prism
+  _TAG: "1.0"
+  _SOURCE: pgw
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "sources/${_SOURCE}/Dockerfile", "--build-arg", "COMMON_IMAGE=${_REPO}/prism-common:${_TAG}",
+           "-t", "${_REPO}/prism-${_SOURCE}:${_TAG}", "."]
+images: ["${_REPO}/prism-${_SOURCE}:${_TAG}"]

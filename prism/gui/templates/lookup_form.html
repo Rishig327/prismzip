@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% set active = 'lookups' %}{% block title %}{{ name or 'New lookup' }} &middot; {% endblock %}
+{% block body %}{% set can = allowed(perms, 'lookups', EDIT) %}<h1>{{ 'New lookup' if creating else name }}</h1><p class="sub"><a href="{{ url_for('lookups') }}">&larr; All lookups</a></p>
+<div class="card narrow"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if creating %}<label>Lookup name</label><input type="text" name="lookup_name" required value="{{ request.form.get('lookup_name', '') }}"><div class="hint">Letters, digits and underscore, e.g. lk_VFUK_R_UC_NEW</div>{% endif %}
+<label>Table (in the data dataset)</label><input type="text" name="table_name" value="{{ row.table_name }}" {{ '' if can else 'disabled' }}>
+<label>Match type</label><select name="match_type" {{ '' if can else 'disabled' }}>{% for m in match_types %}<option {{ 'selected' if row.match_type == m }}>{{ m }}</option>{% endfor %}</select>
+<div class="hint">prefix / contains: the FIRST key field is the prefix or pattern, the other key fields must match exactly.</div>
+<label>Key fields</label><input type="text" name="key_fields" value="{{ row.key_fields|join(', ') }}" {{ '' if can else 'disabled' }}><div class="hint">Column names, comma separated, in order.</div>
+<label>Value fields</label><input type="text" name="value_fields" value="{{ row.value_fields|join(', ') }}" {{ '' if can else 'disabled' }}>
+<label class="check"><input type="checkbox" name="enabled" {{ 'checked' if row.get('enabled', True) }} {{ '' if can else 'disabled' }}> Enabled</label>
+{% if can %}<label>Note (optional)</label><input type="text" name="note" maxlength="200"><div class="actions"><button class="btn">Save</button><a class="btn ghost" href="{{ url_for('lookups') }}">Cancel</a></div>{% endif %}</form></div>
+{% if history %}<h2>History</h2><div class="wrap"><table><tr><th>When</th><th>Who</th><th>Changed</th><th>Note</th></tr>{% for h in history %}<tr><td>{{ h.changed_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ h.changed_by }}</td><td>{{ h._changed|join(', ') }}</td><td>{{ h.note or '' }}</td></tr>{% endfor %}</table></div>{% endif %}{% endblock %}

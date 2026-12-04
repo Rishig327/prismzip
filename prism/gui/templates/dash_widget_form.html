@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% from "_widget.html" import card with context %}{% block title %}Widget &middot; {% endblock %}
+{% block body %}<h1>{{ 'Add' if creating else 'Edit' }} {{ types[w.type]|lower }}</h1><p class="sub"><a href="{{ url_for('dash_edit', dash_id=d.dashboard_id) }}">&larr; {{ d.name }}</a> &middot; dataset <b>{{ ds.label }}</b></p>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+{% if preview %}{{ card(preview[0], preview[1]) }}{% endif %}
+<div class="card"><p class="hint" style="margin-top:0">{{ ds.about }} Data is filtered to the dashboard's date range on <b>{{ ds.time_label }}</b>.</p>
+<form method="post" action="{{ url_for('dash_widget_create', dash_id=d.dashboard_id) if creating else url_for('dash_widget_edit', dash_id=d.dashboard_id, wid=w.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ver" value="{{ d.version }}"><input type="hidden" name="type" value="{{ w.type }}"><input type="hidden" name="dataset" value="{{ w.dataset }}">
+<div class="grid2"><div>
+  <label>Title</label><input type="text" name="title" value="{{ w.title or '' }}" maxlength="80">
+  <label>Description (optional)</label><input type="text" name="description" value="{{ w.description or '' }}" maxlength="200">
+  <label>{{ 'Metric' if w.type in ('kpi', 'donut', 'heatmap', 'pivot') else 'Metrics' }}</label>
+  {% for k, m in ds.metrics.items() %}<label class="check" style="margin:6px 0"><input type="{{ 'radio' if w.type in ('kpi', 'donut', 'heatmap', 'pivot') else 'checkbox' }}" name="metrics" value="{{ k }}" {{ 'checked' if k in (w.metrics or []) }}> {{ m.label }} <span class="hint" style="font-weight:400">&nbsp;{{ m.about }} ({{ m.unit }})</span></label>{% endfor %}
+</div><div>
+  {% if w.type == 'kpi' %}<label class="check"><input type="checkbox" name="compare" {{ 'checked' if w.compare }}> Compare with the previous period</label><div class="hint">Runs a second query for the period of the same length just before the selected one and shows the change. Arrows are green or red only for metrics where "better" has a clear direction.</div>
+  {% else %}
+  <label>{{ 'Split by' if w.type == 'donut' else 'Rows' if w.type in ('pivot', 'heatmap') else 'Group by' }}</label><select name="dim0"><option value="">None</option>{% for k, f in ds.fields.items() %}<option value="{{ k }}" {{ 'selected' if (w.dims or [])[0:1] == [k] }}>{{ f.label }}</option>{% endfor %}</select>
+  {% if w.type not in ('donut',) %}<label>{{ 'Columns' if w.type in ('pivot', 'heatmap') else 'Then by (optional)' }}</label><select name="dim1"><option value="">None</option>{% for k, f in ds.fields.items() %}<option value="{{ k }}" {{ 'selected' if (w.dims or [])[1:2] == [k] }}>{{ f.label }}</option>{% endfor %}</select>{% endif %}
+  {% if w.type in ('line', 'area', 'bar', 'table', 'heatmap') %}<label>Time axis ({{ ds.time_label }})</label><select name="time_grain"><option value="">None</option>{% for k in grains %}<option value="{{ k }}" {{ 'selected' if w.time_grain == k }}>{{ k|capitalize }}</option>{% endfor %}</select>{% endif %}
+  <div class="hint">{% if w.type in ('line', 'area') %}Needs a time axis; one series field is optional (then choose one metric).{% elif w.type == 'bar' %}Needs a time axis or a group-by field. With a series field choose one metric.{% elif w.type == 'donut' %}One metric split by one field; shows the largest {{ 8 }} slices.{% elif w.type == 'heatmap' %}Two axes: a time axis plus one field in "Rows", or two fields. Up to 24 x 24 cells.{% elif w.type == 'pivot' %}One metric; rows from one field, columns from another (up to 12 columns).{% else %}Group by up to two fields, and optionally a time axis.{% endif %}</div>
+  <label>Sort by</label><div class="toolbar" style="margin:0"><select name="sort_by"><option value="">Default</option><option value="time" {{ 'selected' if w.sort and w.sort.by == 'time' }}>Time</option>{% for k, m in ds.metrics.items() %}<option value="{{ k }}" {{ 'selected' if w.sort and w.sort.by == k }}>{{ m.label }}</option>{% endfor %}</select>
+    <select name="sort_dir"><option value="desc" {{ 'selected' if not w.sort or w.sort.dir != 'asc' }}>Highest first</option><option value="asc" {{ 'selected' if w.sort and w.sort.dir == 'asc' }}>Lowest first</option></select></div>
+  <label>{{ 'Slices (1-8)' if w.type == 'donut' else 'Row limit (1-500)' }}</label><input type="text" name="limit" value="{{ w.limit or 50 }}" inputmode="numeric">
+  {% if w.type == 'bar' %}<label class="check"><input type="checkbox" name="stacked" {{ 'checked' if w.stacked }}> Stacked bars (with a series field)</label>{% endif %}
+  {% endif %}
+  <div class="grid2"><div><label>Width</label><select name="span">{% for s in spans %}<option value="{{ s }}" {{ 'selected' if w.span|int == s }}>{{ s }} of 12</option>{% endfor %}</select></div>
+  <div><label>Decimals</label><select name="decimals">{% for n in range(5) %}<option value="{{ n }}" {{ 'selected' if w.decimals|int == n }}>{{ n }}</option>{% endfor %}</select></div></div>
+</div></div>
+<label>Filters (up to 3)</label>
+{% for i in range(3) %}{% set f = (w.filters or [])[i] if (w.filters or [])|length > i else none %}<div class="toolbar" style="margin:0 0 8px"><select name="flt_field_{{ i }}" aria-label="Filter field"><option value="">No filter</option>{% for k, fld in ds.fields.items() %}<option value="{{ k }}" {{ 'selected' if f and f.field == k }}>{{ fld.label }}</option>{% endfor %}</select>
+  <select name="flt_op_{{ i }}" aria-label="Filter operator">{% for k, t in ops.items() %}<option value="{{ k }}" {{ 'selected' if f and f.op == k }}>{{ t }}</option>{% endfor %}</select>
+  <input type="text" name="flt_value_{{ i }}" value="{{ f.value|join(', ') if f }}" placeholder="value (comma separated for 'is one of')" aria-label="Filter value" style="flex:1;min-width:180px"></div>{% endfor %}
+<div class="hint">Known values: {% for k, fld in ds.fields.items() if fld['values'] %}{{ fld.label }}: {{ fld['values']|join(', ') }}. {% endfor %}</div>
+<div class="actions"><button class="btn" name="action" value="save">Save widget</button><button class="btn ghost" name="action" value="preview">Preview</button><a class="btn ghost" href="{{ url_for('dash_edit', dash_id=d.dashboard_id) }}">Cancel</a></div></form></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='echarts.min.js') }}" defer></script><script src="{{ url_for('static', filename='charts_echarts.js') }}" defer></script>{% endblock %}

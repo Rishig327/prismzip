@@ -1,0 +1,2 @@
+{% from "_widget.html" import body with context %}{{ body(w, r) }}
+<p class="wfoot hint">Updated {{ updated.strftime('%H:%M:%S') }} UTC{% if show_cost and nbytes %} &middot; {{ '%.1f' % (nbytes / 1048576) }} MB scanned, {{ ms }} ms{% endif %}{% if export_url %} &middot; <a href="{{ export_url }}">Export CSV</a>{% endif %}</p>

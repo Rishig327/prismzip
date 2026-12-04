@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% set active = 'recon_dash' %}{% block title %}{{ cfg.title }} &middot; {% endblock %}
+{% block body %}
+<p><a href="{{ url_for('recon_dash_index') }}">&larr; Reconciliation dashboards</a></p>
+<h1>{{ cfg.title }}</h1>
+{% for p in problems %}<div class="flash error">{{ p|capitalize }}.</div>{% endfor %}
+
+<div class="card" id="rd-nav">
+  <div class="toolbar" style="align-items:center">
+    <nav class="seg" aria-label="Period">{% for p in nav.periods %}<a href="{{ p.href }}" class="{{ 'on' if p.on }}" {% if p.on %}aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}</nav>
+    <a class="btn ghost small" id="rd-prev" href="{{ nav.prev }}" aria-label="Previous {{ st.period }}" title="Previous {{ st.period }}">&lsaquo;</a>
+    <b id="rd-period">{{ st.label }}</b>
+    <a class="btn ghost small" id="rd-next" href="{{ nav.next }}" aria-label="Next {{ st.period }}" title="Next {{ st.period }}">&rsaquo;</a>
+    <form method="get" style="display:flex;gap:6px;align-items:center;margin:0">
+      <input type="hidden" name="period" value="{{ st.period }}">{% if measure != cfg.chart.measures[0] %}<input type="hidden" name="measure" value="{{ measure }}">{% endif %}
+      <label for="rd-at" class="hint">Go to date (UTC)</label><input type="date" id="rd-at" name="at" value="{{ at_iso }}"><button class="btn small">Go</button>
+    </form>
+    <span style="margin-left:auto"><a class="btn ghost small" href="{{ reset_all }}">Reset</a></span>
+  </div>
+  <p id="rd-crumbs" style="margin:10px 0 0">
+    {% for c in crumbs %}{% if not loop.first %} &rsaquo; {% endif %}{% if c.href %}<a href="{{ c.href }}">{{ c.text }}</a>{% else %}<b>{{ c.text }}</b>{% endif %}{% endfor %}
+    <span class="hint"> &middot; {{ labels.a }} (A) compared with {{ labels.b }} (B), {{ level_label }}, UTC</span>
+  </p>
+</div>
+
+<div class="card">
+  {% if tabs %}<nav class="seg" id="rd-tabs" aria-label="Measure">{% for t in tabs %}<a href="{{ t.href }}" class="{{ 'on' if t.on }}">{{ t.label }}</a>{% endfor %}</nav>{% endif %}
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <h2 style="margin:6px 0">{{ labels_m[measure] }} {{ level_label }}: {{ labels.a }} vs {{ labels.b }}</h2>
+    {% if scope_alarm %}<a class="btn small" id="rd-alarms" href="{{ scope_alarm }}">{{ alarms_label }}{% if total_alarms %} ({{ total_alarms }} active){% endif %}</a>{% endif %}
+  </div>
+  {% if view_error %}<div class="flash error" id="rd-chart-error">{{ view_error }}</div>
+  {% else %}
+    {% if gaps.b %}<div class="flash info" id="rd-gap-b"><b>{{ labels.b }}</b> has no rows in its aggregate table for this view, while {{ labels.a }} has. These bars are one-sided. Check that the {{ labels.b }} data of this period is loaded and that the <code>side_b</code> table, filter and window of the definition select it.</div>{% endif %}
+    {% if gaps.a %}<div class="flash info" id="rd-gap-a"><b>{{ labels.a }}</b> has no rows in its aggregate table for this view, while {{ labels.b }} has. These bars are one-sided. Check that the {{ labels.a }} data of this period is loaded and that the <code>side_a</code> table, filter and window of the definition select it.</div>{% endif %}
+    {% if alarm_error %}<div class="flash error" id="rd-alarm-error">{{ alarm_error }}</div>{% endif %}
+    {% if chart %}<div class="wrap" id="rd-chart-wrap">{{ chart }}</div>
+      <p class="hint">Read live from the aggregate tables of {{ labels.a }} and {{ labels.b }}.
+        {% if grouped %}{% if more_levels %}Click a bar to go one level deeper (next dimension).{% else %}This is the last dimension level.{% endif %}
+        {% elif st.bucket == d.grain %}Click a bar to break that {{ cfg.time_label|lower }} down by {{ ld_first }}.{% else %}Click a bar to open that {{ 'month' if st.period == 'year' else 'day' }}.{% endif %}
+        A red number is the count of active alarms in that scope: click it to open exactly those alarms.{% if clamped %} The largest {{ table|length }} values are shown.{% endif %}</p>
+    {% else %}<p id="rd-chart-empty">No data in the aggregate tables for this view. Try another period, or check that the data of this period is loaded.</p>{% endif %}
+  {% endif %}
+</div>
+
+{% if not view_error and table %}
+<div class="card">
+  <h2 style="margin-top:0">Aggregated data{% if grouped %} &middot; {{ group_label }}{% endif %}</h2>
+  <div class="wrap"><table id="rd-table">
+  <tr><th rowspan="2">{{ group_label if grouped else cfg.time_label }}</th>{% for m in tmeasures %}<th colspan="{{ show|length }}" style="text-align:center">{{ labels_m[m] }}</th>{% endfor %}{% if can_alarms %}<th rowspan="2">Active alarms</th>{% endif %}</tr>
+  <tr>{% for h in head2 %}<th>{{ h.label }}</th>{% endfor %}</tr>
+  {% for r in table %}<tr><td>{% if r.href %}<a href="{{ r.href }}" title="{{ r.tip }}">{{ r.label }}</a>{% else %}{{ r.label }}{% endif %}</td>
+    {% for h in head2 %}{% set v = r.m[h.measure] %}<td style="text-align:right">{% if h.k == 'diff_pct' %}{{ fmt(v.pct, 'pct', 2) }}{% elif h.k == 'diff' %}<span class="{{ 'neg' if v.diff else '' }}">{{ num(v.diff) }}</span>{% else %}{{ num(v[h.k]) }}{% endif %}</td>{% endfor %}
+    {% if can_alarms %}<td>{% if r.alarms and r.alarm_href %}<a class="badge bad" href="{{ r.alarm_href }}">{{ r.alarms }}</a>{% elif r.alarms %}{{ r.alarms }}{% endif %}</td>{% endif %}</tr>
+  {% endfor %}
+  </table></div>
+  <p class="hint">Difference = {{ labels.b }} &minus; {{ labels.a }}; difference % = |difference| / the larger side.</p>
+</div>
+{% endif %}
+{% endblock %}

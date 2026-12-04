@@ -1,0 +1,14 @@
+{# conditions + buttons for approving (or discarding) the open draft. Shown on the overview page (approvers only need View) and on the editor. #}
+{% macro approval(source, draft, cur, can_approve, can_discard, four_eyes, me) %}
+{% set conds_ok = draft.validation_ok and (not four_eyes or me != draft.edited_by) %}
+<ul class="checks">
+  <li class="{{ 'yes' if draft.validation_ok else 'no' }}">{{ 'Validated without errors' if draft.validation_ok else ('Validation failed: fix the errors and validate again' if draft.validation_ok is false else 'Not validated since the last change') }}</li>
+  <li class="{{ 'yes' if (not four_eyes) or me != draft.edited_by else 'no' }}">{% if four_eyes %}Approved by someone other than the last editor ({{ draft.edited_by }}){% else %}The same person may approve (four-eyes rule is off){% endif %}</li>
+  <li class="{{ 'yes' if can_approve else 'no' }}">{{ 'You have the Approve code permission' if can_approve else 'You do not have the Approve code permission' }}</li>
+</ul>
+<div class="actions">
+  {% if can_approve %}<form method="post" action="{{ url_for('code_approve', name=source) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="text" name="note" maxlength="300" placeholder="Approval note (optional)" style="width:280px" aria-label="Approval note"><button class="btn" {{ '' if conds_ok else 'disabled' }}>Approve as v{{ (cur.version if cur else 0) + 1 }}</button></form>{% endif %}
+  {% if can_discard %}<form method="post" action="{{ url_for('code_discard', name=source) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost">Discard the draft</button></form>{% endif %}
+</div>
+<p class="hint">Approving makes it the current version for the NEXT runs. Jobs that are already running keep the version they started with.</p>
+{% endmacro %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% set active = 'roles' %}{% block title %}Roles &middot; {% endblock %}
+{% block body %}<h1>Roles</h1><p class="sub">A role is a set of access levels, one per module.</p>
+{% if allowed(perms, 'roles', EDIT) %}<p><a class="btn" href="{{ url_for('role_edit') }}">New role</a></p>{% endif %}
+<div class="wrap"><table><tr><th>Role</th><th>Description</th>{% for k, s in MODULES.items() %}<th>{{ s.label }}</th>{% endfor %}<th>Members</th><th></th></tr>
+{% for r in rows %}{% set p = loads(r.permissions) %}<tr><td><b>{{ r.role_name }}</b>{% if not r.enabled %} <span class="badge off">disabled</span>{% endif %}</td><td>{{ r.description or '' }}</td>
+{% for k in MODULES %}<td><span class="badge l{{ p.get(k, 0) }}">{{ LEVELS[p.get(k, 0)] }}</span></td>{% endfor %}<td>{{ counts.get(r.role_name, 0) }}</td><td><a href="{{ url_for('role_edit', name=r.role_name) }}">{{ 'Edit' if allowed(perms, 'roles', EDIT) else 'View' }}</a></td></tr>{% endfor %}</table></div>{% endblock %}

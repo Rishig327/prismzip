@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}{{ source }} history &middot; {% endblock %}
+{% block body %}<p class="sub"><a href="{{ url_for('code_home', name=source) }}">&larr; Transformation code &middot; {{ source }}</a></p>
+<h1>History &middot; {{ source }}</h1><p class="sub">Every approved version, and every save, validation and approval that led to it.</p>
+<h2>Approved versions</h2><div class="wrap"><table><tr><th>Version</th><th>Approved by</th><th>Last edited by</th><th>When (UTC)</th><th>Note</th><th></th></tr>
+{% for v in versions %}<tr><td><b>v{{ v.version }}</b>{% if loop.first %} <span class="badge on">current</span>{% endif %}</td><td>{{ v.approved_by }}</td><td>{{ v.edited_by or '' }}</td><td>{{ v.approved_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ v.note or '' }}</td>
+<td><a href="{{ url_for('code_view', name=source, version=v.version) }}">View</a>{% if not loop.first %} &middot; <a href="{{ url_for('code_diff', name=source, a=v.version, b=versions[0].version) }}">Diff with current</a>{% endif %}
+{% if can_edit and not draft and not loop.first %}<form method="post" action="{{ url_for('code_restore', name=source, version=v.version) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> <button class="iconbtn">Restore as draft</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+{% if draft %}<p class="hint">A draft is open, so older versions cannot be restored until it is approved or discarded.</p>{% endif %}
+<h2>All activity</h2><div class="wrap"><table class="dtable"><tr><th>When (UTC)</th><th>Who</th><th>State / kind</th><th>Note</th></tr>{% for e in events %}<tr><td>{{ e.changed_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ e.changed_by }}</td><td>{{ e.state }} / {{ e.kind }}{% if e.state == 'APPROVED' %} v{{ e.version }}{% endif %}</td><td>{{ e.note or '' }}</td></tr>{% endfor %}</table></div>{% endblock %}

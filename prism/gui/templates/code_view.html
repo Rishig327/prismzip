@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}{{ source }} {{ label }} &middot; {% endblock %}
+{% block body %}<p class="sub"><a href="{{ url_for('code_home', name=source) }}">&larr; Transformation code &middot; {{ source }}</a></p>
+<div class="dhead"><div><h1>{{ source }} &middot; {{ label }}</h1><p class="sub" style="margin:0">
+{% if row.state == 'APPROVED' %}Approved by <b>{{ row.approved_by }}</b> on {{ row.approved_at.strftime('%Y-%m-%d %H:%M') }} UTC{% if cur and row.version == cur.version %} &middot; <span class="badge on">current</span>{% endif %}
+{% else %}Draft, last changed by <b>{{ row.edited_by }}</b>. Not used by any run until it is approved.{% endif %}
+&middot; SHA-256 <code>{{ row.code_sha256[:16] }}&hellip;</code> &middot; {{ lines|length }} lines</p></div>
+<div class="actions" style="margin:0"><a class="btn ghost small" href="{{ url_for('code_download', name=source, version=row.version if row.state == 'APPROVED' else 'draft') }}">Download</a>
+{% if cur and row.state == 'APPROVED' and row.version != cur.version %}<a class="btn ghost small" href="{{ url_for('code_diff', name=source, a=row.version, b=cur.version) }}">Diff with current</a>{% endif %}
+{% if can_edit and draft %}<a class="btn small" href="{{ url_for('code_edit', name=source) }}">Edit the draft</a>{% endif %}</div></div>
+<div class="codebox"><table class="code">{% for l in lines %}<tr id="L{{ loop.index }}"><td class="ln"><a href="#L{{ loop.index }}">{{ loop.index }}</a></td><td class="src">{{ l }}</td></tr>{% endfor %}</table></div>{% endblock %}

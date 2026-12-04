@@ -1,0 +1,9 @@
+# Builds ONLY the GUI image.
+#   gcloud builds submit --region=europe-west2 --config=build/cloudbuild.gui.yaml --substitutions=_TAG=1.0 .
+substitutions:
+  _REPO: europe-west2-docker.pkg.dev/vf-uk-raid-pre-prod/prism
+  _TAG: "1.0"
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "gui/Dockerfile", "-t", "${_REPO}/prism-gui:${_TAG}", "."]
+images: ["${_REPO}/prism-gui:${_TAG}"]

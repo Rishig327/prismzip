@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Home &middot; {% endblock %}
+{% block body %}<h1>Welcome, {{ me.display_name or me.username }}</h1><p class="sub">Role: <b>{{ me.role }}</b>. You see the modules you have been given access to.</p>
+<div class="tiles">{% for key, spec in tiles %}<a class="tile" href="{{ url_for(spec.get('endpoint', key if key != 'audit' else 'audit_log')) }}"><b>{{ spec.label }}</b><span>{{ spec.about }}</span><br><span class="badge l{{ perms[key] }}">{{ LEVELS[perms[key]] }}</span></a>{% endfor %}</div>
+{% if not tiles %}<div class="card">No modules are assigned to your account yet. Ask a PRISM administrator.</div>{% endif %}{% endblock %}

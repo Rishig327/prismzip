@@ -1,0 +1,4 @@
+# PRISM GUI image (gui/Dockerfile)
+flask>=3.0,<4
+gunicorn>=22
+google-cloud-bigquery

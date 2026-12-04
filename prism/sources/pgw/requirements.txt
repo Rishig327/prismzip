@@ -1,0 +1,2 @@
+# Extra Python packages needed ONLY by the PGW source (installed in the prism-pgw image on top of prism-common).
+# Nothing extra at the moment. Add a package here, not in requirements_worker.txt, when only PGW needs it.

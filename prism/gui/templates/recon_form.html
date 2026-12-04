@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% set active = 'recon' %}{% block title %}{{ 'New reconciliation' if creating else 'Edit ' ~ rid }} &middot; {% endblock %}
+{% block body %}
+<h1>{{ 'New reconciliation' if creating else 'Edit reconciliation: ' ~ rid }}</h1>
+<p class="sub"><a href="{{ url_for('recon') }}">&larr; All reconciliations</a></p>
+{% if problems %}<div class="flash error"><b>Please correct the following:</b><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="card narrow" style="max-width:980px"><fieldset {{ "" if can else "disabled" }} style="border:0;padding:0;margin:0;min-width:0">
+<h2>General configuration</h2>
+{% if creating %}<label>Recon ID</label><input name="recon_id" required maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]*" value="{{ rid }}" placeholder="e.g. pgw_vs_ncc_hourly"><div class="hint">Unique identifier. Letters, digits and underscores; must start with a letter or underscore.</div>{% else %}<input type="hidden" name="recon_id" value="{{ rid }}"><div class="hint">Recon ID: <b>{{ rid }}</b> (cannot be changed)</div>{% endif %}
+<label class="check"><input type="checkbox" name="enabled" {{ 'checked' if text.enabled }}> Enabled</label>
+<label>Description (optional)</label><input name="description" value="{{ text.description }}" maxlength="200">
+<div class="grid2"><div><label>Grain</label><select name="grain">{% for v in grains %}<option value="{{ v }}" {{ 'selected' if text.grain == v }}>{{ v }}</option>{% endfor %}</select></div><div><label>Trigger</label><select name="trigger">{% for v in triggers %}<option value="{{ v }}" {{ 'selected' if text.trigger == v }}>{{ v }}</option>{% endfor %}</select></div></div>
+<label>Readiness table (required for changed trigger)</label><input name="readiness_table" value="{{ text.readiness_table }}" placeholder="project.dataset.VP_T_AGG_READINESS">
+<div class="grid2"><div><label>Lookback days</label><input type="number" min="1" name="lookback_days" value="{{ text.lookback_days }}"></div><div><label>Settle hours</label><input type="number" min="0" name="settle_hours" value="{{ text.settle_hours }}"></div><div><label>Required consecutive runs</label><input type="number" min="1" name="required_runs" value="{{ text.required_runs }}"></div><div><label>Pending-file grace minutes</label><input type="number" min="0" name="pending_grace_minutes" value="{{ text.pending_grace_minutes }}"></div></div>
+<label class="check"><input type="checkbox" name="gate_on_pending_files" {{ 'checked' if text.gate_on_pending_files }}> Gate alarms while recent files are pending</label>
+<div class="grid2"><div><label>High severity threshold (%)</label><input type="number" step="any" min="0" name="high_pct" value="{{ text.high_pct }}"></div><div><label>Medium severity threshold (%)</label><input type="number" step="any" min="0" name="medium_pct" value="{{ text.medium_pct }}"></div></div>
+<h2>Side A — first data source</h2>
+<label>Label</label><input name="side_a_label" value="{{ text.side_a_label }}" required>
+<label>BigQuery table</label><input name="side_a_table" value="{{ text.side_a_table }}" required placeholder="project.dataset.table">
+<label>Window expression</label><input name="side_a_window_expr" value="{{ text.side_a_window_expr }}" required placeholder="window_hour">
+<label>Source types (comma separated)</label><input name="side_a_source_types" value="{{ text.side_a_source_types }}" required placeholder="PGW">
+<label>WHERE condition</label><textarea name="side_a_where" rows="2">{{ text.side_a_where }}</textarea><div class="hint">SQL condition applied only to Side A. Default TRUE.</div>
+<h2>Side B — second data source</h2>
+<label>Label</label><input name="side_b_label" value="{{ text.side_b_label }}" required>
+<label>BigQuery table</label><input name="side_b_table" value="{{ text.side_b_table }}" required placeholder="project.dataset.table">
+<label>Window expression</label><input name="side_b_window_expr" value="{{ text.side_b_window_expr }}" required placeholder="window_hour">
+<label>Source types (comma separated)</label><input name="side_b_source_types" value="{{ text.side_b_source_types }}" required placeholder="NCC">
+<label>WHERE condition</label><textarea name="side_b_where" rows="2">{{ text.side_b_where }}</textarea><div class="hint">SQL condition applied only to Side B. Default TRUE.</div>
+<h2>Dimensions</h2><p class="hint">At least one dimension is required. Add as many rows as needed in this JSON array. Each item has name, a and b. Expressions are SQL expressions on the respective side.</p>
+<textarea name="dimensions_json" rows="7" spellcheck="false">{{ text.dimensions_json }}</textarea>
+<h2>Measures</h2><p class="hint">At least one measure is required. Each item has name, a, b, abs_tol and pct_tol. Example: SUM(cdr_count).</p>
+<textarea name="measures_json" rows="8" spellcheck="false">{{ text.measures_json }}</textarea>
+<h2>Detail reconciliation <span class="badge">Optional</span></h2><p class="hint">Leave empty to disable record-level drill-down. When enabled, detail.key is required. Use the full documented detail schema, including compare, detail tables, window expressions, filters, partitions, dimensions, file columns, max_bytes and sample_rows.</p>
+<textarea name="detail_json" rows="12" spellcheck="false" placeholder='{"key": [{"name": "session_id", "a": "SESSION_ID", "b": "RDR_CHARGING_ID"}]}'>{{ text.detail_json }}</textarea>
+<h2>Dashboard <span class="badge">Optional</span></h2><p class="hint">Settings of this reconciliation's dashboard (title, chart, table columns, labels, default range). Leave empty for the defaults. See docs/RECON_DASHBOARD.md.</p>
+<textarea name="dashboard_json" rows="10" spellcheck="false" placeholder='{"title": "My reconciliation", "chart": {"type": "bar", "measures": ["cdr_count"]}}'>{{ text.dashboard_json }}</textarea>
+<label>Change note (optional)</label><input name="note" maxlength="200" placeholder="Why is this definition changing?">
+{% if can %}<div class="actions"><button class="btn">{{ 'Create reconciliation' if creating else 'Validate & save new version' }}</button><a class="btn ghost" href="{{ url_for('recon') }}">Cancel</a></div><div class="hint">Saving runs the same recon_logic validator used by the batch runner. Invalid definitions are rejected; a successful save inserts a new immutable version.</div>{% else %}<div class="actions"><a class="btn ghost" href="{{ url_for('recon') }}">Back</a></div>{% endif %}
+</fieldset></div></form>
+{% endblock %}

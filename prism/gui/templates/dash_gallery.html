@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}Dashboards &middot; {% endblock %}
+{% block body %}<h1>Dashboards</h1><p class="sub">Build, share and view PRISM dashboards.</p>
+<div class="tabs">
+  {% if creator %}<a class="{{ 'on' if tab == 'mine' }}" href="{{ url_for('dash_gallery', tab='mine') }}">My dashboards</a>{% endif %}
+  <a class="{{ 'on' if tab == 'shared' }}" href="{{ url_for('dash_gallery', tab='shared') }}">Shared with me</a>
+  {% if admin %}<a class="{{ 'on' if tab == 'all' }}" href="{{ url_for('dash_gallery', tab='all') }}">All dashboards</a>{% endif %}
+  {% if creator %}<a class="{{ 'on' if tab == 'templates' }}" href="{{ url_for('dash_gallery', tab='templates') }}">Templates</a><a href="{{ url_for('dash_catalog') }}">Data catalog</a>{% endif %}
+</div>
+{% if tab == 'templates' %}
+  <div class="tiles">{% for tid, t in templates.items() %}<div class="tile"><b>{{ t.name }}</b><span>{{ t.about }}</span><br><span class="hint">{{ t.widgets|length }} widgets</span>
+    <form method="post" action="{{ url_for('dash_new') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="template" value="{{ tid }}"><input type="hidden" name="name" value="{{ t.name }}"><button class="btn small">Use this template</button></form></div>{% endfor %}</div>
+{% else %}
+  <form method="get" class="toolbar"><input type="hidden" name="tab" value="{{ tab }}"><input type="text" name="q" value="{{ q }}" placeholder="Search name, description or owner" aria-label="Search">
+    <select name="sort" aria-label="Sort"><option value="updated" {{ 'selected' if sort == 'updated' }}>Last updated</option><option value="name" {{ 'selected' if sort == 'name' }}>Name</option></select>
+    <button class="btn ghost small">Search</button>
+    {% if tab == 'mine' and creator %}<span style="flex:1"></span></form>
+    <form method="post" action="{{ url_for('dash_new') }}" class="toolbar"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="text" name="name" placeholder="New dashboard name" maxlength="80" required aria-label="New dashboard name"><button class="btn small">Create dashboard</button></form>
+    {% else %}</form>{% endif %}
+  {% if rows %}<div class="wrap"><table><tr><th>Name</th><th>Status</th><th>Owner</th>{% if tab == 'shared' %}<th>Shared via</th>{% endif %}<th>Last updated</th><th></th></tr>
+  {% for r in rows %}<tr><td><a href="{{ url_for('dash_view', dash_id=r.dashboard_id) }}"><b>{{ r.name }}</b></a><div class="hint">{{ r.description or '' }}</div></td>
+    <td><span class="badge {{ 'on' if r.status_label.startswith('Published') else 'off' }}">{{ r.status_label }}</span></td><td>{{ r.owner }}</td>
+    {% if tab == 'shared' %}<td>{{ r.via }}</td>{% endif %}<td>{{ r.changed_at.strftime('%Y-%m-%d %H:%M') }} UTC</td>
+    <td>{% if r.owner == me.username or admin %}<a href="{{ url_for('dash_edit', dash_id=r.dashboard_id) }}">Edit</a>{% endif %}</td></tr>{% endfor %}</table></div>
+  {% else %}<div class="card">{% if tab == 'mine' %}You have no dashboards yet. Create one above or start from a template.{% elif tab == 'shared' %}No dashboards have been shared with you yet. When a colleague publishes one for you it appears here.{% else %}Nothing to show.{% endif %}</div>{% endif %}
+{% endif %}{% endblock %}

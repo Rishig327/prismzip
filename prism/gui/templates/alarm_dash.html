@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% from "_detail_actions.html" import detail_actions with context %}{% set active = 'alarms' %}{% block title %}{{ acfg.labels.title }} &middot; {% endblock %}
+{% block body %}
+<p><a href="{{ url_for('alarm_dash_index') }}">&larr; Alarm dashboards</a> &middot; <a href="{{ url_for('alarm_list', recon=d.recon_id) }}">Plain alarm list</a></p>
+<h1>{{ acfg.labels.title }}</h1>
+<div class="card" id="ad-context">
+  Reconciliation <b>{{ d.recon_id }}</b> &middot; <b>{{ cfg.labels.a }}</b> (A) compared with <b>{{ cfg.labels.b }}</b> (B) &middot; one alarm per {{ hour_name|lower }} and dimension key &middot;
+  {{ ctx.date_from }} to {{ ctx.date_to }} (UTC)<br>
+  {% if ctx.hour %}Selected {{ hour_name|lower }}: <b id="ad-hour">{{ hour_label }}</b> UTC &mdash; every panel and the table show only this {{ hour_name|lower }}.
+    <a class="btn ghost small" id="ad-clear-hour" href="{{ reset_hour }}">Clear selection</a>
+  {% else %}<span class="hint">No {{ hour_name|lower }} selected: all {{ hour_name|lower }}s of the dates above. Click a bar of the chart to select one.</span>{% endif %}
+  <span style="float:right">{% if back_to_recon %}<a class="btn ghost small" id="ad-back-recon" href="{{ back_to_recon }}">Back to the reconciliation dashboard</a> {% endif %}
+  <a class="btn ghost small" id="ad-reset" href="{{ reset_all }}">Reset to default view</a></span>
+</div>
+{% for p in problems %}<div class="flash error">{{ p[:1]|upper }}{{ p[1:] }}.</div>{% endfor %}
+
+<form method="get" class="card toolbar" id="ad-filters" style="align-items:end">
+  {% for k, val in hid_filter %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
+  <div><label for="df">From (UTC date)</label><input type="date" id="df" name="date_from" value="{{ ctx.date_from }}"></div>
+  <div><label for="dt">To (UTC date)</label><input type="date" id="dt" name="date_to" value="{{ ctx.date_to }}"></div>
+  <div><label for="st">State</label><select id="st" name="state">{% for s in states %}<option value="{{ s }}" {{ 'selected' if s == flt.state }}>{{ {'all': 'All except dirty', 'active': 'Active (pending, open, acknowledged)'}.get(s, s|capitalize) }}</option>{% endfor %}</select></div>
+  <div><label for="ty">Type</label><select id="ty" name="type"><option value="">All</option>{% for t, tl in types %}<option value="{{ t }}" {{ 'selected' if t == flt.atype }}>{{ tl }}</option>{% endfor %}</select></div>
+  <div><label for="pr">Priority</label><select id="pr" name="priority"><option value="">All</option>{% for p, pl in prios %}<option value="{{ p }}" {{ 'selected' if p == flt.priority }}>{{ pl }}</option>{% endfor %}</select></div>
+  <div><label for="ms">Driving measure</label><select id="ms" name="measure"><option value="">All</option>{% for m, ml in measure_options %}<option value="{{ m }}" {{ 'selected' if m == flt.measure }}>{{ ml }}</option>{% endfor %}</select></div>
+  <div><label for="qq">Alarm id contains</label><input type="text" id="qq" name="q" value="{{ flt.q or '' }}" maxlength="60"></div>
+  <button class="btn small">Apply</button>
+</form>
+<p class="hint" id="ad-rule">DIRTY alarms (replaced by a newer evaluation of the same key) are never counted or shown here. Pending, open, acknowledged, suppressed and resolved alarms are, unless you narrow the state filter.
+  {% if path_values %}The drill-down selection below is part of every number on this page.{% endif %}</p>
+
+<div class="card" id="ad-kpis">
+  {% if summary_err %}<div class="flash error" id="ad-summary-error">{{ summary_err }}</div>
+  {% elif tiles %}<div class="kpis">
+    <div class="kpi"><b id="ad-active">{{ fmt(tiles.active, 'int') }}</b><span>Active alarms</span><small>pending + open + acknowledged</small></div>
+    {% for s in shown_states %}<div class="kpi"><b>{{ fmt(tiles.by_state[s], 'int') }}</b><span>{{ s|capitalize }}</span></div>{% endfor %}
+    <div class="kpi"><b id="ad-total">{{ fmt(tiles.total, 'int') }}</b><span>In this view</span><small>all states shown</small></div></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Alarms per {{ hour_name|lower }}</h2>
+  {% if time_err %}<div class="flash error" id="ad-time-error">{{ time_err }}</div>
+  {% elif chart %}<div class="wrap" id="ad-chart-wrap">{{ chart }}</div><p class="hint">Real alarms (recon_alarm). Click a bar to select that {{ hour_name|lower }}.</p>
+  {% else %}<p id="ad-chart-empty">No alarms match this selection.</p>{% endif %}
+</div>
+
+<div class="grid2">
+  <div class="card"><h2 style="margin-top:0">By type</h2>
+    {% if summary_err %}<div class="flash error">{{ summary_err }}</div>{% elif by_type_n %}{{ by_type }}<p class="hint">Click a type to filter.</p>{% else %}<p>No alarms match this selection.</p>{% endif %}</div>
+  <div class="card"><h2 style="margin-top:0">By priority</h2>
+    {% if summary_err %}<div class="flash error">{{ summary_err }}</div>{% elif by_prio_n %}{{ by_prio }}<p class="hint">Priority of the driving measure (1 = highest). Click to filter.</p>{% else %}<p>No alarms match this selection.</p>{% endif %}</div>
+</div>
+
+<div class="card" id="ad-dist">
+  <form method="get" class="toolbar" style="align-items:end;margin-bottom:6px">
+    {% for k, val in hid_dim %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
+    <h2 style="margin:0 12px 0 0">Affected</h2>
+    <select id="dim" name="dim" aria-label="Dimension">{% for n, nl in dim_options %}<option value="{{ n }}" {{ 'selected' if n == dim }}>{{ nl }}</option>{% endfor %}</select>
+    <button class="btn ghost small">Show</button>
+  </form>
+  {% if dist_err %}<div class="flash error" id="ad-dist-error">{{ dist_err }}</div>{% elif dist_n %}{{ dist }}<p class="hint">Alarms per value (top {{ acfg.top_n }}).</p>{% else %}<p>No alarms match this selection.</p>{% endif %}
+</div>
+
+<div class="card" id="ad-measures">
+  <h2 style="margin-top:0">Measure-level breaches</h2>
+  {% if measure_err %}<div class="flash error" id="ad-measure-error">{{ measure_err }}</div>
+  {% elif meas_rows %}<div class="wrap"><table id="ad-measure-table">
+    <tr><th>Measure</th><th>Priority</th><th style="text-align:right">Breached</th><th style="text-align:right">OK</th><th style="text-align:right">Max deviation %</th><th style="text-align:right">Avg deviation %</th><th style="text-align:right">Sum |difference|</th></tr>
+    {% for m in meas_rows %}<tr><td>{{ m.label }}</td><td>{{ m.priority if m.priority is not none else '—' }}</td><td style="text-align:right">{{ fmt(m.breached, 'int') }}</td><td style="text-align:right">{{ fmt(m.ok, 'int') }}</td>
+      <td style="text-align:right">{{ fmt(m.max, 'pct', 2) }}</td><td style="text-align:right">{{ fmt(m.avg, 'pct', 2) }}</td><td style="text-align:right">{{ fmt(m.sum, 'dec', 2) }}</td></tr>{% endfor %}
+  </table></div><p class="hint">From the alarm items: every measure of every alarm in this view, breached or OK, with the deviations that were compared with the tolerances.</p>
+  {% else %}<p id="ad-measure-empty">No alarm items for this selection.</p>{% endif %}
+</div>
+
+{% if drill %}<div class="card" id="ad-drill">
+  <h2 style="margin-top:0">Drill-down</h2>
+  <p id="ad-crumbs" class="crumbs">{% for c in drill.crumbs %}{% if c.href %}<a href="{{ c.href }}">{{ c.label }}</a>{% else %}<b>{{ c.label }}</b>{% endif %}{{ ' &rsaquo; '|safe if not loop.last }}{% endfor %}
+    {% if not drill.crumbs %}<span class="hint">Start of the drill-down</span>{% endif %}
+    <span style="float:right">{% if drill.back %}<a class="btn ghost small" id="ad-drill-back" href="{{ drill.back }}">Back one level</a> {% endif %}{% if drill.reset %}<a class="btn ghost small" id="ad-drill-reset" href="{{ drill.reset }}">Reset drill-down</a>{% endif %}</span></p>
+  {% if drill.complete %}<p id="ad-drill-done">All levels are selected: the table below lists the alarms of this selection.</p>
+  {% else %}<p class="hint">Level {{ drill.level }} of {{ drill.levels }}: alarms by <b>{{ drill.field_label }}</b>. Click a value to go one level deeper; the table below follows.</p>
+    {% if drill.error %}<div class="flash error" id="ad-drill-error">{{ drill.error }}</div>{% elif drill.rows %}{{ drill.bars }}{% else %}<p id="ad-drill-empty">No alarms for this selection.</p>{% endif %}{% endif %}
+</div>{% endif %}
+
+<div class="card" id="ad-table-card">
+  <h2 style="margin-top:0">Alarms{% if ctx.hour %} &middot; {{ hour_label }}{% endif %}</h2>
+  {% if table_err %}<div class="flash error" id="ad-table-error">{{ table_err }}</div>{% else %}
+  <div class="wrap"><table id="ad-table">
+  <tr>{% for key, label in (('alarm_id', 'Alarm ID'), ('name', 'Alarm'), ('type', 'Type'), ('priority', 'Priority'), ('window', 'Window (UTC)')) %}<th><a href="{{ sort_link(key) }}">{{ label }}{% if sort_key == key %} {{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}</a></th>{% endfor %}
+    <th>Dimension key</th>{% for key, label in (('state', 'Status'), ('created', 'Created (UTC)')) %}<th><a href="{{ sort_link(key) }}">{{ label }}{% if sort_key == key %} {{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}</a></th>{% endfor %}<th>Detail Recon</th></tr>
+  {% for a in rows %}<tr class="ad-row"><td><span class="hint">{{ a.alarm_id }}</span><br><span class="hint">{{ a.recon_id }}</span></td>
+    <td><b>{{ a.name }}</b></td><td>{{ a.type or '—' }}</td><td>{{ a.prio_label or (a.priority if a.priority is not none else '—') }}</td><td>{{ a.window }}</td>
+    <td>{% for k, v in a.dims.items() %}<span class="hint">{{ labels.get(k, k) }}</span>=<b>{{ v }}</b>{{ ', ' if not loop.last }}{% else %}—{% endfor %}</td>
+    <td><span class="badge {{ {'OPEN': 'bad', 'PENDING': 'warn', 'ACKNOWLEDGED': 'info', 'RESOLVED': 'on'}.get(a.state, 'off') }}">{{ a.state }}</span></td><td>{{ a.created }}</td>
+    <td>{% if a.actions %}{{ detail_actions(a.alarm_id, a.latest, can_run, can_view) }}{% else %}<span class="hint">no detail configured</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="9">{% if page > 1 %}This page is past the end of the data. <a href="{{ link(page=None) }}">Go to the first page</a>.{% elif filtered or ctx.hour %}No alarms match this selection. <a href="{{ reset_all }}">Reset to the default view</a>.{% else %}No alarms for this reconciliation in the selected dates.{% endif %}</td></tr>{% endfor %}
+  </table></div>
+  <p class="pager">{{ total }} alarm(s){% if pages > 1 %} &middot; page {{ page }} of {{ pages }}
+    {% if page > 1 %}<a href="{{ link(page=page - 1) }}">&larr; Previous</a>{% endif %}{% if page < pages %}<a href="{{ link(page=page + 1) }}">Next &rarr;</a>{% endif %}{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% from "_detail_actions.html" import detail_actions with context %}{% set active = 'alarms' %}{% block title %}Alarms &middot; {% endblock %}
+{% block body %}
+<h1>Alarms</h1>
+<p class="sub">Reconciliation alarms, one per window and dimension key. The <b>play</b> icon runs a Detail Recon, which compares the CDR-level records behind one alarm; the <b>eye</b> icon (available once a run exists) opens its latest result and history.
+{% if not can_run %}You can view results but not start a run.{% endif %}</p>
+{% if cx or dim_filter %}<div class="flash info" id="al-context">Context from the dashboard: <b>{{ recon_id }}</b>{% if cx %}, {% if cx.hour %}hour <b>{{ cx.hour_label }}</b> UTC{% else %}dates <b>{{ cx.date_from }}</b> to <b>{{ cx.date_to }}</b> (UTC){% endif %}{% endif %}{% for k, v in dim_filter.items() %}, <span class="hint">{{ k }}</span>=<b>{{ v }}</b>{% endfor %}.
+  <a href="{{ url_for('alarm_list', view=view, recon=recon_id, days=days) }}">Remove this context</a>{% if cx %} &middot; <a href="{{ url_for('recon_dash_view', recon_id=recon_id, date_from=cx.date_from, date_to=cx.date_to, hour=cx.hour) }}">Back to the dashboard</a>{% endif %}</div>{% endif %}
+<form method="get" class="card toolbar" style="align-items:end">
+  {% for k, v in ctx_args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <div><label for="view">Show</label><select id="view" name="view">{% for v in views %}<option value="{{ v }}" {{ 'selected' if v == view }}>{{ {'active': 'Active (pending, open, acknowledged)', 'open': 'Open only', 'history': 'History (dirty, resolved)', 'all': 'All states'}[v] }}</option>{% endfor %}</select></div>
+  <div><label for="recon">Reconciliation</label><select id="recon" name="recon"><option value="">All</option>{% for r in recons %}<option value="{{ r }}" {{ 'selected' if r == recon_id }}>{{ r }}</option>{% endfor %}</select></div>
+  <div><label for="days">Windows of the last</label><select id="days" name="days">{% for n in (7, 30, 90, 365) %}<option value="{{ n }}" {{ 'selected' if n == days }}>{{ n }} days</option>{% endfor %}</select></div>
+  <button class="btn small">Apply</button>
+</form>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<div class="wrap"><table>
+<tr><th>Alarm</th><th>Type</th><th>Priority</th><th>Severity</th><th>Window (UTC)</th><th>Dimensions</th><th>Mismatched measures</th><th>State</th><th>Detail Recon</th></tr>
+{% for a in rows %}<tr>
+<td><b>{{ a.alarm_name or 'Alarm' }}</b><br><span class="hint">{{ a.alarm_id }}</span><br><span class="hint">{{ a.recon_id }}</span></td>
+<td>{{ a.alarm_type or '—' }}</td><td>{{ a.priority if a.priority is not none else '—' }}</td>
+<td><span class="badge {{ {'HIGH': 'bad', 'MEDIUM': 'warn', 'LOW': 'info'}.get(a.severity, '') }}">{{ a.severity or '—' }}</span></td>
+<td>{{ a.window_start|ts }}</td>
+<td>{% for k, v in a.dims.items() %}<span class="hint">{{ k }}</span>=<b>{{ v }}</b>{{ ', ' if not loop.last }}{% else %}—{% endfor %}</td>
+<td class="al-measures">{% set lb = labels.get(a.recon_id, {'a': 'A', 'b': 'B'}) %}{% for m in a.measures %}<div><b>{{ m.label }}</b>:
+  {{ lb.a }} {{ m.a_value|num }}, {{ lb.b }} {% if m.b_value is none %}<span class="hint">none</span>{% else %}{{ m.b_value|num }}{% endif %}{% if m.diff_pct is not none %} <span class="hint">({{ '%.2f'|format(m.diff_pct) }}%)</span>{% endif %}</div>
+  {% else %}<span class="hint">—</span>{% endfor %}</td>
+<td><span class="badge {{ {'OPEN': 'bad', 'PENDING': 'warn', 'ACKNOWLEDGED': 'info', 'RESOLVED': 'on'}.get(a.state, 'off') }}">{{ a.state }}</span></td>
+<td>{{ detail_actions(a.alarm_id, a.latest_run, can_run, can_view) }}</td></tr>
+{% else %}<tr><td colspan="9">{% if error %}—{% else %}No alarms match this selection.{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% if pages > 1 %}<p class="pager">Page {{ page }} of {{ pages }} ({{ total }} alarms)
+{% if page > 1 %}<a href="{{ url_for('alarm_list', view=view, recon=recon_id or none, days=days, page=page - 1, **ctx_args) }}">&larr; Previous</a>{% endif %}
+{% if page < pages %}<a href="{{ url_for('alarm_list', view=view, recon=recon_id or none, days=days, page=page + 1, **ctx_args) }}">Next &rarr;</a>{% endif %}</p>{% endif %}
+{% endblock %}
